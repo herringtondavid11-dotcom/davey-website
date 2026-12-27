@@ -4,7 +4,9 @@
 // `accounts` / `transactions` tables. This adapter turns those records into the row shapes `schema.ts` normalizes,
 // so the screens don't change. Payload format: the app's `HouseholdSyncCodec.swift` (amounts in minor units, Davey's
 // sign: negative = money out; dates ISO 8601 UTC).
+import { idKey } from './ids'
 import { supabase } from './supabase'
+import { dayInZone } from './timezone'
 
 type Row = Record<string, unknown>
 
@@ -59,13 +61,10 @@ const minor = (v: unknown): number => (typeof v === 'number' && Number.isFinite(
 const optMinor = (v: unknown): number | undefined => (typeof v === 'number' && Number.isFinite(v) ? v / 100 : undefined)
 const text = (v: unknown): string | undefined => (typeof v === 'string' && v !== '' ? v : undefined)
 
-/** An ISO timestamp as the viewer's local calendar day (yyyy-mm-dd), the way the app shows it. */
+/** An ISO timestamp as the household calendar day (yyyy-mm-dd) in the display time zone. */
 export function localDay(iso: unknown): string | undefined {
   if (typeof iso !== 'string' || !iso) return undefined
-  const d = new Date(iso)
-  if (Number.isNaN(d.getTime())) return iso.slice(0, 10)
-  const pad = (n: number) => String(n).padStart(2, '0')
-  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`
+  return dayInZone(iso) ?? iso.slice(0, 10)
 }
 
 /** Davey's account type → the Plaid-style type the web screens group by. */
@@ -116,30 +115,32 @@ export function toRows(input: {
   for (const list of [input.accounts, input.transactions, input.categories, input.connections, input.budgets, input.accountCategories ?? []]) {
     for (const r of list) records.set(`${r.entity}:${r.id}`, r)
   }
-  const categoryName = new Map(input.categories.map((c) => [c.id, text(c.payload.name) ?? 'Uncategorized']))
-  const connection = new Map(input.connections.map((c) => [c.id, c.payload]))
-  const accountPayload = new Map(input.accounts.map((a) => [a.id, a.payload]))
+  const categoryName = new Map(input.categories.map((c) => [idKey(c.id), text(c.payload.name) ?? 'Uncategorized']))
+  const connection = new Map(input.connections.map((c) => [idKey(c.id), c.payload]))
+  const accountPayload = new Map(input.accounts.map((a) => [idKey(a.id), a.payload]))
+  const accountById = new Map(input.accounts.map((a) => [idKey(a.id), a]))
   const sums = new Map<string, number>()
   for (const t of input.transactions) {
-    const id = text(t.payload.accountID)
+    const id = idKey(t.payload.accountID)
     if (id) sums.set(id, (sums.get(id) ?? 0) + (typeof t.payload.amount === 'number' ? t.payload.amount : 0))
   }
   const balanceOf = (id: string) => {
-    const p = accountPayload.get(id)
-    return p ? ((typeof p.startingBalance === 'number' ? p.startingBalance : 0) + (sums.get(id) ?? 0)) / 100 : undefined
+    const p = accountPayload.get(idKey(id))
+    return p ? ((typeof p.startingBalance === 'number' ? p.startingBalance : 0) + (sums.get(idKey(id)) ?? 0)) / 100 : undefined
   }
   const propertyValue = (id: string | undefined) => (id ? balanceOf(id) : undefined)
+  const duplicateAccount = duplicateAccountIds(input.accounts, input.connections)
   const accounts = input.accounts.map((a) => {
     const p = a.payload
-    const bank = connection.get(text(p.bankConnectionID) ?? '')
+    const bank = connection.get(idKey(p.bankConnectionID))
     // Like the app: an investment account with holdings is worth its holdings (linked ones from the server, manual ones
     // from the household's records), not starting balance plus transactions.
     const held = p.type === 'investment'
-      ? (input.holdingValues?.get(a.id) ?? 0) + (text(p.externalID) ? (input.holdingValues?.get(String(p.externalID)) ?? 0) : 0)
+      ? (input.holdingValues?.get(a.id) ?? input.holdingValues?.get(idKey(a.id)) ?? 0) + (text(p.externalID) ? (input.holdingValues?.get(String(p.externalID)) ?? 0) : 0)
       : 0
     const hasHoldings = p.type === 'investment' &&
-      (input.holdingValues?.has(a.id) === true || (text(p.externalID) !== undefined && input.holdingValues?.has(String(p.externalID)) === true))
-    const daveyBalance = hasHoldings ? held : (typeof p.startingBalance === 'number' ? p.startingBalance : 0) + (sums.get(a.id) ?? 0)
+      (input.holdingValues?.has(a.id) === true || input.holdingValues?.has(idKey(a.id)) === true || (text(p.externalID) !== undefined && input.holdingValues?.has(String(p.externalID)) === true))
+    const daveyBalance = hasHoldings ? held : (typeof p.startingBalance === 'number' ? p.startingBalance : 0) + (sums.get(idKey(a.id)) ?? 0)
     // Davey keeps debts negative; the web screens use Plaid's convention (a card or loan's balance = amount owed).
     const balanceMinor = LIABILITY_TYPES.has(String(p.type)) ? -daveyBalance : daveyBalance
     return {
@@ -157,7 +158,7 @@ export function toRows(input: {
       iso_currency_code: 'USD',
       institution_name: text(bank?.institutionName),
       connection_status: text(bank?.status),
-      is_hidden: p.isArchived === true,
+      is_hidden: p.isArchived === true || duplicateAccount.has(idKey(a.id)),
       created_at: text(p.createdAt),
       is_business: p.isBusiness === true,
       credit_limit: optMinor(p.creditLimit),
@@ -183,30 +184,39 @@ export function toRows(input: {
       household_id: a.household_id,
     } as Row
   })
-  const transactions = input.transactions
-    .map((t) => {
-      const p = t.payload
-      const account = accountPayload.get(text(p.accountID) ?? '')
-      return {
-        id: t.id,
-        // The screens join transactions to accounts by the account's Plaid ID when it has one, else its own ID.
-        account_id: text(account?.externalID) ?? text(p.accountID),
-        date: localDay(p.date) ?? '',
-        merchant_name: text(p.payee) ?? 'Transaction',
-        // Plaid sign for schema.ts (AMOUNT_POSITIVE_IS_OUTFLOW): Davey stores money out as negative.
-        amount: -minor(p.amount),
-        category: categoryName.get(text(p.categoryID) ?? ''),
-        notes: text(p.note),
-        is_business: account?.isBusiness === true,
-        pending: p.isPending === true,
-        excluded_from_budget: p.isExcludedFromBudget === true,
-        household_id: t.household_id,
-      } as Row
-    })
-    .sort((x, y) => String(y.date).localeCompare(String(x.date)))
+  const hiddenAccount = new Set(
+    input.accounts.filter((a) => a.payload.isArchived === true).map((a) => idKey(a.id)),
+  )
+  const transactions = suppressDuplicateTransactions(
+    input.transactions
+      .filter((t) => {
+        const accountId = idKey(t.payload.accountID)
+        return accountId !== '' && !hiddenAccount.has(accountId) && !duplicateAccount.has(accountId)
+      })
+      .map((t) => {
+        const p = t.payload
+        const account = accountPayload.get(idKey(p.accountID))
+        const record = accountById.get(idKey(p.accountID))
+        return {
+          id: t.id,
+          // The screens join transactions to accounts by the account's Plaid ID when it has one, else its own ID.
+          account_id: text(account?.externalID) ?? record?.id ?? text(p.accountID),
+          date: localDay(p.date) ?? '',
+          merchant_name: text(p.payee) ?? 'Transaction',
+          // Plaid sign for schema.ts (AMOUNT_POSITIVE_IS_OUTFLOW): Davey stores money out as negative.
+          amount: -minor(p.amount),
+          category: categoryName.get(idKey(p.categoryID)),
+          notes: text(p.note),
+          is_business: account?.isBusiness === true,
+          pending: p.isPending === true,
+          excluded_from_budget: p.isExcludedFromBudget === true,
+          household_id: t.household_id,
+        } as Row
+      }),
+  ).sort((x, y) => String(y.date).localeCompare(String(x.date)))
   const budgets = input.budgets.map((b) => ({
     id: b.id,
-    category: categoryName.get(text(b.payload.categoryID) ?? '') ?? 'Uncategorized',
+    category: categoryName.get(idKey(b.payload.categoryID)) ?? 'Uncategorized',
     amount: minor(b.payload.limit),
     month_key: b.payload.monthKey,
     household_id: b.household_id,
@@ -219,6 +229,44 @@ export function toRows(input: {
     last_synced_at: text(c.payload.lastSyncedAt),
   }))
   return { accounts, transactions, budgets, connections, records, accountCategories: input.accountCategories ?? [] }
+}
+
+/**
+ * Two live Plaid accounts with the same institution, mask and type (SoFi linked twice). Keep the newer one;
+ * the older copy is treated as hidden in the web views only. Stored rows are not changed.
+ */
+export function duplicateAccountIds(accounts: HouseholdRecord[], connections: HouseholdRecord[]): Set<string> {
+  const bank = new Map(connections.map((c) => [idKey(c.id), c.payload]))
+  const groups = new Map<string, HouseholdRecord[]>()
+  for (const a of accounts) {
+    if (a.payload.isArchived === true || a.payload.source !== 'plaid') continue
+    const mask = text(a.payload.mask)
+    if (!mask) continue
+    const conn = bank.get(idKey(a.payload.bankConnectionID))
+    const institution = text(conn?.institutionID) ?? text(conn?.institutionName) ?? ''
+    const key = `${institution}|${mask}|${String(a.payload.type ?? '')}`
+    groups.set(key, [...(groups.get(key) ?? []), a])
+  }
+  const hidden = new Set<string>()
+  for (const list of groups.values()) {
+    if (list.length < 2) continue
+    const ranked = [...list].sort((x, y) => String(y.payload.createdAt ?? '').localeCompare(String(x.payload.createdAt ?? '')))
+    for (const extra of ranked.slice(1)) hidden.add(idKey(extra.id))
+  }
+  return hidden
+}
+
+/** Same payee, amount and day on two accounts that share a mask: keep the first (already filtered to visible accounts). */
+export function suppressDuplicateTransactions(rows: Row[]): Row[] {
+  const seen = new Set<string>()
+  const out: Row[] = []
+  for (const row of rows) {
+    const key = `${String(row.date)}|${String(row.amount)}|${String(row.merchant_name).toLowerCase()}|${String(row.account_id)}`
+    if (seen.has(key)) continue
+    seen.add(key)
+    out.push(row)
+  }
+  return out
 }
 
 const WEB_SECURITY_TYPE: Record<string, string> = {
@@ -265,7 +313,7 @@ export function holdingValues(serverRows: Row[], holdingRecords: HouseholdRecord
       : Number(h.institution_value ?? (Number(h.quantity ?? 0) * Number(h.institution_price ?? 0))) || 0
     add(text(h.account_id), Math.round(value * 100))
   }
-  for (const r of holdingRecords) add(text(r.payload.accountID), typeof r.payload.value === 'number' ? r.payload.value : 0)
+  for (const r of holdingRecords) add(idKey(r.payload.accountID) || text(r.payload.accountID), typeof r.payload.value === 'number' ? r.payload.value : 0)
   return out
 }
 

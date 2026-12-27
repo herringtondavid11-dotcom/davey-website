@@ -6,6 +6,7 @@
 // The household's records are the shared copy, so what's written here reaches the iPhone and Mac too.
 import { supabase } from './supabase'
 import { daveyAccountType, defaultCategoryName, isLiability, plaidDay, type AppAccount, type AppTransaction, type SyncPage } from './importBank'
+import { idKey, sameId } from './ids'
 import { fetchRecordsById, pushRecords, reloadDaveyData, type DaveyData, type HouseholdRecord } from './serverData'
 import { repairOnce } from './repairAccounts'
 
@@ -27,9 +28,9 @@ export function bankRecords(data: DaveyData, match: { itemId?: string; bankId?: 
   const all = [...data.records.values()]
   const bank = all.find((r) => r.entity === 'bankConnection' && (match.bankId ? r.id === match.bankId : r.payload.itemID === match.itemId))
   if (!bank) return null
-  const accounts = all.filter((r) => r.entity === 'account' && r.payload.bankConnectionID === bank.id)
-  const ids = new Set(accounts.map((a) => a.id))
-  const transactions = all.filter((r) => r.entity === 'transaction' && ids.has(String(r.payload.accountID)))
+  const accounts = all.filter((r) => r.entity === 'account' && sameId(r.payload.bankConnectionID, bank.id))
+  const ids = new Set(accounts.map((a) => idKey(a.id)))
+  const transactions = all.filter((r) => r.entity === 'transaction' && ids.has(idKey(r.payload.accountID)))
   return { bank, accounts, transactions }
 }
 
@@ -126,12 +127,12 @@ export function refreshRecords(opts: {
   const elsewhere = (opts.household ?? []).filter((r) => r.entity === 'account' && !own.has(r.id) &&
     plaidAccounts.has(String(r.payload.externalID ?? '')))
   if (elsewhere.length) {
-    const ids = new Set(elsewhere.map((r) => r.id))
+    const ids = new Set(elsewhere.map((r) => idKey(r.id)))
     const seen = new Set(opts.transactions.map((r) => r.id))
     opts = {
       ...opts,
       accounts: [...opts.accounts, ...elsewhere],
-      transactions: [...opts.transactions, ...(opts.household ?? []).filter((r) => r.entity === 'transaction' && !seen.has(r.id) && ids.has(String(r.payload.accountID)))],
+      transactions: [...opts.transactions, ...(opts.household ?? []).filter((r) => r.entity === 'transaction' && !seen.has(r.id) && ids.has(idKey(r.payload.accountID)))],
     }
   }
 
@@ -190,7 +191,7 @@ export function refreshRecords(opts: {
     if (!account) continue
     let existing = byExternal.get(t.transaction_id)
     if (!existing && opts.newItemId) {
-      existing = opts.transactions.find((r) => !claimed.has(r.id) && r.payload.accountID === account.id &&
+      existing = opts.transactions.find((r) => !claimed.has(r.id) && sameId(r.payload.accountID, account.id) &&
         cents(r.payload.amount) === t.amount_cents && sameDay(r.payload.date, t.date) && !txById.has(String(r.payload.externalID ?? '')))
     }
     if (existing) {
@@ -222,8 +223,8 @@ export function refreshRecords(opts: {
 
   // Balances: the bank's balance through the starting balance, like the app.
   const accountOfTx = new Map<string, string>()
-  for (const t of opts.transactions) accountOfTx.set(t.id, String(t.payload.accountID))
-  for (const c of changes) if (c.entity === 'transaction' && !c.deleted) accountOfTx.set(c.id, String(c.payload.accountID))
+  for (const t of opts.transactions) accountOfTx.set(t.id, idKey(t.payload.accountID))
+  for (const c of changes) if (c.entity === 'transaction' && !c.deleted) accountOfTx.set(c.id, idKey(c.payload.accountID))
   const totals = new Map<string, number>()
   for (const [txId, amount] of amounts) {
     const acc = accountOfTx.get(txId)
@@ -235,7 +236,7 @@ export function refreshRecords(opts: {
     const type = String(payload.type)
     if (a.current_balance_cents !== null) {
       const bankBalance = isLiability(type) ? -a.current_balance_cents : a.current_balance_cents
-      payload.startingBalance = bankBalance - (totals.get(record.id) ?? 0)
+      payload.startingBalance = bankBalance - (totals.get(idKey(record.id)) ?? 0)
     }
     payload.availableBalance = a.available_balance_cents
     if (type === 'creditCard' && a.limit_cents != null) payload.creditLimit = a.limit_cents

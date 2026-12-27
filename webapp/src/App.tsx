@@ -2,9 +2,7 @@ import { lazy, Suspense, useEffect, useRef, useState, type ReactNode } from 'rea
 import { BrowserRouter, Navigate, Route, Routes, useLocation, useNavigate } from 'react-router-dom'
 import { ScrollManager } from './components/ScrollManager'
 import { AuthProvider, useAuth } from './auth/AuthProvider'
-import { Layout } from './components/Layout'
 import { FullPageSpinner } from './components/Spinner'
-import { DataProvider } from './lib/DataProvider'
 import { hashSession, supabase } from './lib/supabase'
 import { AccessCode, AccessGate } from './screens/AccessCode'
 import { Login } from './screens/Login'
@@ -74,6 +72,8 @@ const ConnectionHelp = lazy(() => import('./screens/ConnectionHelp').then((m) =>
 const More = lazy(() => import('./screens/More').then((m) => ({ default: m.More })))
 const Settings = lazy(() => import('./screens/Settings').then((m) => ({ default: m.Settings })))
 const ProfilePage = lazy(() => import('./screens/Settings').then((m) => ({ default: m.ProfilePage })))
+const Layout = lazy(() => import('./components/Layout').then((m) => ({ default: m.Layout })))
+const DataProvider = lazy(() => import('./lib/DataProvider').then((m) => ({ default: m.DataProvider })))
 
 /** Signed in with email and password, or the sign-in screen. */
 function Gate({ children, signedOut }: { children: ReactNode; signedOut?: ReactNode }) {
@@ -178,9 +178,11 @@ function AuthCallbackRoute() {
 function Protected() {
   return (
     <Gate>
-      <DataProvider>
-        <Layout />
-      </DataProvider>
+      <Suspense fallback={<FullPageSpinner />}>
+        <DataProvider>
+          <Layout />
+        </DataProvider>
+      </Suspense>
     </Gate>
   )
 }

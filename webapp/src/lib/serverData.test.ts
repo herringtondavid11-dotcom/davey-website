@@ -70,10 +70,58 @@ describe('household records → web rows', () => {
     expect(data.records.get('transaction:t-1')?.payload.payee).toBe('Grocer')
   })
 
+  it('matches iPhone uppercase account and category IDs, and hides transactions on hidden accounts', () => {
+    const mixed = toRows({
+      ...input,
+      accounts: [
+        ...input.accounts,
+        rec('account', 'a-copy', { name: 'Everyday Checking', type: 'checking', startingBalance: 0, mask: '1234',
+          bankConnectionID: 'c-1', source: 'plaid', isArchived: true, createdAt: '2026-10-26T00:00:00Z' }),
+      ],
+      transactions: [
+        rec('transaction', 't-upper', { accountID: 'A-CHECK', amount: -1_000, payee: 'Cafe', date: '2026-10-19T07:00:00Z',
+          categoryID: 'CAT-FOOD' }),
+        rec('transaction', 't-hidden', { accountID: 'a-copy', amount: -1_000, payee: 'Cafe', date: '2026-10-19T07:00:00Z' }),
+        rec('transaction', 't-old', { accountID: 'A-OLD', amount: -500, payee: 'Hidden shop', date: '2026-10-18T07:00:00Z' }),
+      ],
+    })
+    const rows = mixed.transactions.map(normalizeTransaction)
+    expect(rows.map((t) => t.id)).toEqual(['t-upper'])
+    expect(rows[0].category).toBe('Groceries')
+    expect(mixed.accounts.map(normalizeAccount).find((a) => a.id === 'a-check')!.balance).toBe(1000 - 10)
+  })
+
+  it('hides the older of two live accounts that share a bank, mask and type', () => {
+    const data = toRows({
+      accounts: [
+        rec('account', 'sofi-new', { name: 'SoFi Savings', type: 'savings', mask: '8633', source: 'plaid',
+          bankConnectionID: 'c-new', startingBalance: 100, isArchived: false, createdAt: '2026-10-25T00:00:00Z' }),
+        rec('account', 'sofi-old', { name: 'SoFi Savings', type: 'savings', mask: '8633', source: 'plaid',
+          bankConnectionID: 'c-old', startingBalance: 100, isArchived: false, createdAt: '2026-10-18T00:00:00Z' }),
+      ],
+      transactions: [
+        rec('transaction', 't-new', { accountID: 'sofi-new', amount: 20, payee: 'Interest earned', date: '2026-11-30T07:00:00Z' }),
+        rec('transaction', 't-old', { accountID: 'SOFI-OLD', amount: 20, payee: 'Interest earned', date: '2026-11-30T07:00:00Z' }),
+      ],
+      categories: [],
+      connections: [
+        rec('bankConnection', 'c-new', { institutionName: 'SoFi', institutionID: 'ins_sofi', itemID: 'item-new' }),
+        rec('bankConnection', 'c-old', { institutionName: 'SoFi', institutionID: 'ins_sofi', itemID: 'item-old' }),
+      ],
+      budgets: [],
+    })
+    const accounts = data.accounts.map(normalizeAccount)
+    expect(accounts.find((a) => a.id === 'sofi-new')!.hidden).toBe(false)
+    expect(accounts.find((a) => a.id === 'sofi-old')!.hidden).toBe(true)
+    expect(data.transactions.map((t) => t.id)).toEqual(['t-new'])
+    expect(netWorth(accounts).assets).toBe(1.2)
+  })
+
   it('account types and local days', () => {
     expect(['checking', 'savings', 'cash', 'creditCard', 'loan', 'otherLiability', 'investment', 'crypto', 'property']
       .map(webAccountType)).toEqual(['depository', 'depository', 'depository', 'credit', 'loan', 'loan', 'investment', 'investment', 'other'])
-    expect(localDay('2026-10-19T07:00:00Z')).toMatch(/^2026-10-(18|19)$/)
+    expect(localDay('2026-10-19T07:00:00Z')).toBe('2026-10-19')
+    expect(localDay('2026-10-19T06:30:00Z')).toBe('2026-10-18')
     expect(localDay(undefined)).toBeUndefined()
   })
 })
