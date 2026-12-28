@@ -10,6 +10,7 @@ import { accountNameMap, cpaZip, download, taxPdf, transactionsCsv } from '../li
 import { money, shortDate } from '../lib/format'
 import type { Transaction } from '../lib/schema'
 import { businessTransactions, estimateTax, findDeductions, groupDeductions, pnl, quarterly, type DeductionGroup } from '../lib/tax'
+import { StatementTaxNotes } from '../components/StatementTaxNotes'
 
 const RATE_KEY = 'davey.tax.rates'
 function loadRates() {
@@ -94,6 +95,8 @@ export function Tax() {
           {[thisYear, thisYear - 1].map((y) => <button key={y} type="button" aria-pressed={year === y} onClick={() => setYear(y)}>{y}</button>)}
         </div>
       </div>
+
+      <StatementTaxNotes year={year} />
 
       <section className="card card-pad">
         <div className="stats">

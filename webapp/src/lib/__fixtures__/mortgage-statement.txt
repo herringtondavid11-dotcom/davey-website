@@ -1,0 +1,11 @@
+Rocket Mortgage
+Loan Statement
+Loan Number: ****5555
+Statement Date: December 15, 2026
+Payment Due: $2,770.73
+Principal: $812.40
+Interest: $1,508.33
+Escrow: $450.00
+Fees: $0.00
+Year-to-date interest: $18,420.11
+Unpaid principal balance: $412,300.00

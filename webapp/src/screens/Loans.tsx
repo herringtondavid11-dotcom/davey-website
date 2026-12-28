@@ -7,6 +7,7 @@ import { useData } from '../lib/DataProvider'
 import { addMonthsToDate, equity, monthlyPayment, monthsBetween, payoff, refinance, scheduleYearLabel, yearlySchedule } from '../lib/debt'
 import { displayName, maskLabel, money, moneyWhole } from '../lib/format'
 import type { Account } from '../lib/schema'
+import { LoanStatementNotes } from '../components/LoanStatementNotes'
 
 const fmtMonths = (n: number) =>
   n === Infinity ? 'Never at this payment' : n <= 0 ? 'Immediately' : n < 12 ? `${n} mo` : `${Math.floor(n / 12)} yr ${n % 12} mo`
@@ -117,6 +118,7 @@ function LoanCard({ a }: { a: Account }) {
           </div>
         )}
       </div>
+      <LoanStatementNotes accountId={a.id} />
       <p className="muted small card-pad-x" style={{ paddingBottom: 16 }}>Estimates for planning; your lender's figures are final. Changes here aren't saved.</p>
     </section>
   )
