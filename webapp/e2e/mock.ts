@@ -126,6 +126,7 @@ export function extraTables(): Record<string, Row[]> {
     income_settings: [],
     income_scenarios: [],
     future_settings: [],
+    account_credit_limits: [],
   }
 }
 
@@ -262,6 +263,10 @@ export interface MockOptions {
   realtimeBalance?: boolean
   /** Account fields to set on the fixture accounts (by id), e.g. { 'acc-1': { account_category_id: '…' } }. */
   accountFields?: Record<string, Row>
+  /** A visible card whose bank did not report a credit limit. */
+  noLimitCard?: boolean
+  /** A hidden card that totals and Credit cards must leave out. */
+  hiddenCard?: boolean
 }
 
 /** A manual "Gold & Coins" account as the app shares it: account, holding and daily values (HouseholdSyncCodec). */
@@ -327,6 +332,18 @@ export async function mockBackend(page: Page, opts: MockOptions = {}) {
     stray('acc-401k', { name: 'Fidelity 401(k) Plan', mask: '9401', externalID: 'p-401k', startingBalance: 7_000_000 })
   }
   for (const [id, fields] of Object.entries(opts.accountFields ?? {})) Object.assign(state.accounts.find((a) => a.id === id) ?? {}, fields)
+  if (opts.noLimitCard) {
+    state.accounts.push({
+      id: 'acc-nolimit', plaid_account_id: 'p-nolimit', name: 'Store Card', nickname: null, mask: '1212', type: 'credit', subtype: 'credit card',
+      current_balance: 400, iso_currency_code: 'USD', institution_name: 'Target', created_at: '2026-01-02T00:00:00Z', is_business: false,
+    })
+  }
+  if (opts.hiddenCard) {
+    state.accounts.push({
+      id: 'acc-hidden-card', plaid_account_id: 'p-hidden', name: 'Old Store Card', nickname: null, mask: '0009', type: 'credit', subtype: 'credit card',
+      current_balance: 9000, credit_limit: 10000, iso_currency_code: 'USD', institution_name: 'Chase', created_at: '2025-01-02T00:00:00Z', is_business: false, is_hidden: true,
+    })
+  }
   if (opts.sofiError) state.extra.plaid_items.push({ id: 'item-row-4', plaid_item_id: 'item-sofi', institution_name: 'SoFi', status: 'error', error_code: null, last_synced_at: new Date(Date.now() - 86400_000).toISOString() })
   if ((opts.mfa ?? 'verified') === 'verified') {
     state.factors.push({ id: 'f-primary', friendly_name: 'Davey authenticator', factor_type: 'totp', status: 'verified', created_at: now, updated_at: now })

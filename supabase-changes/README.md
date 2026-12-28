@@ -1,5 +1,14 @@
 # Server changes for Davey on the web
 
+## Manual credit limits (2026-12-28) — owner applies
+
+Credit cards can store a limit the bank did not report.
+
+1. Apply `migrations/20261228_account_credit_limits.sql`. It creates `account_credit_limits` with household RLS.
+2. Until that runs, a limit entered on Credit cards stays in this browser.
+
+Do not apply this from the agent. `verify_jwt` is unchanged.
+
 ## Statement import files (2026-12-28) — owner applies
 
 The Import page writes transactions and statement details through `push_household_records`. Original files need a private Storage bucket.
