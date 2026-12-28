@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
-import { useLocation, useNavigate } from 'react-router-dom'
+import { Link, useLocation, useNavigate } from 'react-router-dom'
 import { CheckIcon } from '../components/Icons'
 import { Spinner } from '../components/Spinner'
 import { claimOAuthResume, logClientLinkEvent } from '../lib/plaid'
@@ -165,6 +165,7 @@ export function Connect() {
       {showManual && (manual
         ? <AddAccount onClose={() => setManual(false)} />
         : <p><button type="button" className="link-btn" onClick={() => setManual(true)}>Add a manual account instead</button></p>)}
+      {showManual && <p><Link className="link-btn" to="/import">Import a statement</Link></p>}
     </div>
   )
 }

@@ -1,0 +1,9 @@
+JPMorgan Chase Bank
+Chase Checking
+Account Number: 0000000000
+Statement period: December 1, 2026 through December 31, 2026
+DEPOSITS AND ADDITIONS
+12/24 PAYROLL ACME CORP 4200.00 8420.17
+WITHDRAWALS
+12/26 WHOLE FOODS MARKET 84.20 8335.97
+12/23 Online Transfer to SAV 1111 500.00 4220.17

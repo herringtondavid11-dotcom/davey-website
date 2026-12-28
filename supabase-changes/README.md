@@ -19,7 +19,14 @@ Dashboard, not a migration:
 
 `supabase-changes/tests/rls_policy_expectations.sql` and `supabase-changes/tests/household_members_identity.sql` are for a non-production database after the migrations. Do not run them on the live project.
 
+## Statement import files (2026-12-28) — owner applies
 
+The Import page writes transactions and statement details through `push_household_records`. Original files need a private Storage bucket.
+
+1. Apply `migrations/20261228_statement_files.sql`. It creates the private `statement-files` bucket and household-member policies. The bucket is not public.
+2. Until that runs, import still saves rows; the page notes that file storage is not set up yet.
+
+Do not apply this from the agent. `verify_jwt` is unchanged.
 
 ## Bank transactions sync (2026-12-27) — owner applies, one step at a time
 

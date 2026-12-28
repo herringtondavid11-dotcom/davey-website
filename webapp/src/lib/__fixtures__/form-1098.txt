@@ -1,0 +1,7 @@
+Form 1098 Mortgage Interest Statement
+Tax Year 2026
+Lender: Rocket Mortgage
+Account number: 0005555
+Box 1 Mortgage interest received: $18,420.11
+Box 2 Outstanding mortgage principal: $412,300.00
+Box 10 Property taxes paid from escrow: $5,400.00
