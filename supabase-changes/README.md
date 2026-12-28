@@ -4,10 +4,7 @@
 
 Credit cards can store a limit the bank did not report.
 
-1. Apply `migrations/20261228_account_credit_limits.sql`. It creates `account_credit_limits` with household RLS.
-2. Until that runs, a limit entered on Credit cards stays in this browser.
-
-Do not apply this from the agent. `verify_jwt` is unchanged.
+The live table uses `private.is_household_member` and `private.can_write_household`. The migration file in this repo matches that. Do not re-apply it. `verify_jwt` is unchanged.
 
 ## Security: 2-step verification, login activity, and database policies (2026-12-28)
 
