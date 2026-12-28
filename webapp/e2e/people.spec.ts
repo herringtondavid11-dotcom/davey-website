@@ -49,6 +49,7 @@ test('settings: profile saved to profiles (RLS), login activity, connections', a
   await expect(page.getByText('Saved', { exact: true })).toBeVisible()
   expect(state.calls.find((c) => c.method === 'PATCH' && c.path.startsWith('/rest/v1/profiles'))?.body).toMatchObject({ first_name: 'Alexandra', last_name: 'Rivera', display_name: 'Alexandra' })
   await expect(page.getByText('Davey app on iPhone')).toBeVisible()
+  await expect(page.getByText('Phoenix, AZ, US').first()).toBeVisible()
 })
 
 test('settings: sign out everywhere uses global scope after confirming', async ({ page }) => {

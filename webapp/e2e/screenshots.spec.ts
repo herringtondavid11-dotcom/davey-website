@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test'
-import { EMAIL, PASSWORD, TEST_PIN, mockBackend } from './mock'
+import { EMAIL, PASSWORD, TEST_PIN, completeTwoStep, mockBackend } from './mock'
 import { PAGES } from './pages'
 
 // Full-page shots in parallel crash Playwright's WebKit (the browser closes, or a click never settles).
@@ -22,6 +22,7 @@ async function noHorizontalOverflow(page: Page) {
 for (const vp of VIEWPORTS) {
   for (const theme of THEMES) {
     test(`screens ${vp.width} ${theme}`, async ({ page, browserName }, info) => {
+      test.setTimeout(60_000)
       await page.setViewportSize(vp)
       await page.emulateMedia({ colorScheme: theme, reducedMotion: 'reduce' })
       const shot = async (name: string) => {
@@ -48,6 +49,9 @@ for (const vp of VIEWPORTS) {
       await page.getByLabel('Email').fill(EMAIL)
       await page.getByLabel('Password').fill(PASSWORD)
       await page.getByRole('button', { name: 'Sign in', exact: true }).click()
+      await expect(page.getByRole('heading', { name: 'Authenticator code' })).toBeVisible()
+      await shot('02-two-step')
+      await completeTwoStep(page)
 
       // Overview
       await expect(page.getByTestId('net-worth')).toBeVisible()

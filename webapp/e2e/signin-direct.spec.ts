@@ -1,6 +1,6 @@
 // Sign-in is the company access code, then email and password. No emailed code is ever requested.
 import { expect, test } from '@playwright/test'
-import { EMAIL, PASSWORD, TEST_PIN, mockBackend, watchConsole } from './mock'
+import { EMAIL, PASSWORD, TEST_PIN, completeTwoStep, mockBackend, watchConsole } from './mock'
 
 const otpCalls = (state: { calls: { path: string }[] }) => state.calls.filter((c) => c.path.startsWith('/auth/v1/otp') || c.path.startsWith('/auth/v1/verify'))
 
@@ -35,6 +35,7 @@ test('the company access code is still required before sign-in', async ({ page }
   await page.getByLabel('Email').fill(EMAIL)
   await page.getByLabel('Password').fill(PASSWORD)
   await page.getByRole('button', { name: 'Sign in', exact: true }).click()
+  await completeTwoStep(page)
   await expect(page.getByRole('heading', { name: 'Overview' })).toBeVisible()
   expect(otpCalls(state)).toEqual([])
 })
@@ -56,6 +57,7 @@ test('signed in stays signed in across a refresh, still without any email', asyn
   await page.getByLabel('Email').fill(EMAIL)
   await page.getByLabel('Password').fill(PASSWORD)
   await page.getByRole('button', { name: 'Sign in', exact: true }).click()
+  await completeTwoStep(page)
   await expect(page.getByRole('heading', { name: 'Overview' })).toBeVisible()
   await page.reload()
   await expect(page.getByRole('heading', { name: 'Overview' })).toBeVisible()
@@ -68,6 +70,7 @@ test('an old sign-in link email lands signed in (or at sign-in), never stuck on 
   await page.getByLabel('Email').fill(EMAIL)
   await page.getByLabel('Password').fill(PASSWORD)
   await page.getByRole('button', { name: 'Sign in', exact: true }).click()
+  await completeTwoStep(page)
   await expect(page.getByRole('heading', { name: 'Overview' })).toBeVisible()
   await page.goto('/#error=access_denied&error_code=otp_expired')
   await expect(page.getByRole('heading', { name: 'Overview' })).toBeVisible()
