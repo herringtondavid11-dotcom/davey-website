@@ -1,5 +1,14 @@
 # Server changes for Davey on the web
 
+## Manual credit limits (2026-12-28) — owner applies
+
+Credit cards can store a limit the bank did not report.
+
+1. Apply `migrations/20261228_account_credit_limits.sql`. It creates `account_credit_limits` with household RLS.
+2. Until that runs, a limit entered on Credit cards stays in this browser.
+
+Do not apply this from the agent. `verify_jwt` is unchanged.
+
 ## Security: 2-step verification, login activity, and database policies (2026-12-28)
 
 The web app changes take effect when the site is deployed. None of the steps below were run against the live project. Apply them one at a time after review. Do not merge until you are ready: merges to main auto-deploy the site.

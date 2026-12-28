@@ -43,6 +43,7 @@ export const NAV_GROUPS: { label?: string; items: NavItem[] }[] = [
     items: [
       { to: '/income', label: 'Income', icon: IncomeIcon },
       { to: '/future', label: 'Future', icon: FutureIcon },
+      { to: '/forecast', label: 'Forecast', icon: TrendIcon },
       { to: '/transactions', label: 'Transactions', icon: TransactionsIcon },
       { to: '/cash-flow', label: 'Cash flow', icon: CashFlowIcon },
       { to: '/recurring', label: 'Recurring', icon: RecurringIcon },

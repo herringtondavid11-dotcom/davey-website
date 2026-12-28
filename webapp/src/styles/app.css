@@ -368,6 +368,13 @@ button.row:hover { background: var(--surface-2); }
 .meter > span { display: block; height: 100%; border-radius: 999px; background: var(--chart-income); }
 .meter.near > span { background: var(--chart-gold); }
 .meter.over > span { background: var(--chart-over); }
+.meter.band-excellent > span, .meter.band-good > span { background: var(--chart-income); }
+.meter.band-fair > span { background: var(--chart-gold); }
+.meter.band-high > span { background: var(--chart-over); }
+.forecast-summary { margin: 12px 0 0; }
+.forecast-payoffs { list-style: none; margin: 0; padding: 0; }
+.forecast-payoffs li { display: flex; justify-content: space-between; gap: 12px; padding: 12px 20px; }
+.forecast-payoffs li + li { border-top: 1px solid var(--border); }
 .budget-list { padding: 0 0 6px; }
 .budget-line { padding: 12px 20px; display: grid; gap: 8px; }
 .budget-line + .budget-line { border-top: 1px solid var(--border); }
