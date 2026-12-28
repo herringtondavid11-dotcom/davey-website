@@ -5,12 +5,11 @@
  * the tap; after the timer the tab stays about:blank, Link shows "Almost done", and
  * Continue ends as ITEM_LOGIN_REQUIRED / requires_oauth. No oauth_state_id ever arrives.
  *
- * On top of that, Link adds noopener to the popup features on current iOS when it thinks
- * it is inside an iframe, and WebKit then drops the bank URL.
- *
- * Rewriting the iframe URL makes Link take the immediate open (isMobile=false) and skip
- * the iframe noopener workaround (isWebview=true). The iframe, onSuccess, and /app/oauth
- * resume stay as they are, so institutions that don't use a popup are unchanged.
+ * Rewriting isMobile=true to isMobile=false makes Link open the bank in that same turn.
+ * Do not also set isWebview=true. Plaid then treats this page as a native webview:
+ * OAuth finishes through plaidlink:// redirects that a browser cannot handle, and Chase
+ * does not support webview sessions that lack that handler. The iframe, onSuccess, and
+ * /app/oauth resume stay as they are.
  */
 export function isIosBrowser(ua: string): boolean {
   return /iPad|iPhone|iPod/.test(ua)
@@ -18,9 +17,7 @@ export function isIosBrowser(ua: string): boolean {
 
 export function linkIframeSrcForIos(src: string): string {
   if (!src.includes('plaid.com') || !src.includes('isMobile=true')) return src
-  let next = src.replace('isMobile=true', 'isMobile=false')
-  if (!next.includes('isWebview=')) next += `${next.includes('?') ? '&' : '?'}isWebview=true`
-  return next
+  return src.replace('isMobile=true', 'isMobile=false')
 }
 
 let installed = false
