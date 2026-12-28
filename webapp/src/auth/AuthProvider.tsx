@@ -2,12 +2,13 @@ import type { Session } from '@supabase/supabase-js'
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { IDLE_TIMEOUT_MS } from '../config'
 import { ACTIVITY_EVENTS, idleState, readLastActive, writeLastActive, type IdleState } from '../lib/idle'
+import { assuranceNeedsChallenge } from '../lib/mfa'
 import { clearPendingLink } from '../lib/plaid'
 import { supabase } from '../lib/supabase'
 import { resetResolvedTables } from '../lib/tables'
 import { clearTableCache } from '../lib/useTable'
 
-export type AuthStatus = 'loading' | 'signedOut' | 'ready'
+export type AuthStatus = 'loading' | 'signedOut' | 'mfaRequired' | 'ready'
 
 interface AuthContextValue {
   status: AuthStatus
@@ -24,8 +25,22 @@ interface AuthContextValue {
 
 const AuthContext = createContext<AuthContextValue | null>(null)
 
-function computeStatus(session: Session | null): AuthStatus {
-  return session ? 'ready' : 'signedOut'
+function isRecoverySession(session: Session): boolean {
+  try {
+    const payload = JSON.parse(atob(session.access_token.split('.')[1].replace(/-/g, '+').replace(/_/g, '/'))) as { amr?: { method?: string }[] }
+    return Array.isArray(payload.amr) && payload.amr.some((m) => m.method === 'recovery')
+  } catch {
+    return false
+  }
+}
+
+async function computeStatus(session: Session | null): Promise<AuthStatus> {
+  if (!session) return 'signedOut'
+  // A reset link must still open the new-password form. The authenticator is asked after that, on the way into the app.
+  if (isRecoverySession(session)) return 'ready'
+  // Opt-in only: a verified authenticator raises nextLevel to aal2. Users without one stay signed in at aal1.
+  if (await assuranceNeedsChallenge()) return 'mfaRequired'
+  return 'ready'
 }
 
 const storage = () => (typeof window === 'undefined' ? undefined : window.localStorage)
@@ -40,7 +55,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const apply = useCallback(async (s: Session | null) => {
     setSession(s)
-    setStatus(computeStatus(s))
+    setStatus(await computeStatus(s))
   }, [])
 
   const refresh = useCallback(async () => {
