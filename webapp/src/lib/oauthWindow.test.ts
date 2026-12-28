@@ -13,11 +13,11 @@ describe('iOS Chase OAuth window', () => {
     expect(isIosBrowser('Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 Chrome/131.0.0.0 Safari/537.36')).toBe(false)
   })
 
-  it('makes Link open the bank immediately and without the iframe noopener workaround', () => {
+  it('makes Link open the bank immediately and leaves Link in the web SDK iframe mode', () => {
     const next = linkIframeSrcForIos(TOKEN_URL)
     const url = new URL(next)
     expect(url.searchParams.get('isMobile')).toBe('false')
-    expect(url.searchParams.get('isWebview')).toBe('true')
+    expect(url.searchParams.get('isWebview')).toBeNull()
     expect(url.searchParams.get('token')).toBe('link-production-abc')
     expect(url.searchParams.get('isLinkWebSdk')).toBe('true')
     expect(url.searchParams.get('origin')).toBe('https://daveypersonalfinance.com')
@@ -29,7 +29,7 @@ describe('iOS Chase OAuth window', () => {
     expect(linkIframeSrcForIos('https://example.com/?isMobile=true')).toBe('https://example.com/?isMobile=true')
     const once = linkIframeSrcForIos(TOKEN_URL)
     expect(linkIframeSrcForIos(once)).toBe(once)
-    expect(once.match(/isWebview=true/g)).toEqual(['isWebview=true'])
+    expect(once.includes('isWebview=')).toBe(false)
   })
 
   it('rewrites the Link iframe when it is created on an iPhone', () => {
@@ -39,7 +39,7 @@ describe('iOS Chase OAuth window', () => {
     frame.src = TOKEN_URL
     document.body.appendChild(frame)
     expect(new URL(frame.src).searchParams.get('isMobile')).toBe('false')
-    expect(new URL(frame.src).searchParams.get('isWebview')).toBe('true')
+    expect(new URL(frame.src).searchParams.get('isWebview')).toBeNull()
     expect(new URL(frame.src).searchParams.get('token')).toBe('link-production-abc')
     frame.remove()
   })
