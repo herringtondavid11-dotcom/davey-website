@@ -129,6 +129,32 @@ export function historyIsEstimated(snapshots: Snapshot[], accountIds: Set<string
   return scoped.some((s) => s.estimated) && realDays < 30
 }
 
+export interface HoldingLike {
+  id: string
+  accountId?: string
+  name: string
+  ticker?: string
+  quantity: number
+  value: number
+  costBasis?: number
+}
+
+/** Combine the same ticker across accounts. Cash tickers stay grouped too. */
+export function groupHoldingsByTicker<T extends HoldingLike>(holdings: T[]): HoldingLike[] {
+  const map = new Map<string, HoldingLike>()
+  for (const h of holdings) {
+    const key = (h.ticker || h.name).toUpperCase()
+    const prev = map.get(key)
+    if (!prev) map.set(key, { id: key, name: h.name, ticker: h.ticker, quantity: h.quantity, value: h.value, costBasis: h.costBasis })
+    else {
+      prev.quantity += h.quantity
+      prev.value += h.value
+      if (h.costBasis !== undefined) prev.costBasis = (prev.costBasis ?? 0) + h.costBasis
+    }
+  }
+  return [...map.values()].sort((a, b) => b.value - a.value)
+}
+
 /** Short names for lists (AccountNaming.compactName): nickname, else "{Institution} – {short name} ••{last4}". */
 export function compactName(a: { nickname?: string; name: string; institution?: string; mask?: string }, limit = 24): string {
   if (a.nickname?.trim()) return a.nickname.trim()

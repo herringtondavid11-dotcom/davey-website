@@ -12,21 +12,26 @@ const months = (n: number) => (n === Infinity ? 'never' : n >= 12 ? `${Math.floo
 export function CreditCards() {
   const { accounts } = useData()
   const cards = useMemo(() => (accounts ?? []).filter((a) => a.type === 'credit' && !a.hidden), [accounts])
+  const loansOwed = useMemo(() => (accounts ?? []).filter((a) => a.type === 'loan' && !a.hidden).reduce((s, a) => s + Math.abs(a.balance), 0), [accounts])
+  const [edits, setEdits] = useState<Record<string, { apr?: number; minimum?: number; due?: string }>>({})
   const totalBalance = cards.reduce((s, c) => s + Math.max(0, c.balance), 0)
   const totalLimit = cards.reduce((s, c) => s + (c.creditLimit ?? 0), 0)
   const overall = utilization(totalBalance, totalLimit)
-  const minimums = cards.reduce((s, c) => s + (c.minimumPayment ?? Math.max(25, c.balance * 0.02)), 0)
+  const aprOf = (c: (typeof cards)[number]) => edits[c.id]?.apr ?? c.apr
+  const minOf = (c: (typeof cards)[number]) => edits[c.id]?.minimum ?? c.minimumPayment
+  const dueOf = (c: (typeof cards)[number]) => edits[c.id]?.due ?? c.nextPaymentDue
+  const minimums = cards.reduce((s, c) => s + (minOf(c) ?? Math.max(25, c.balance * 0.02)), 0)
   const [budget, setBudget] = useState(0)
   const monthly = budget || Math.ceil(minimums * 2)
   const plan = useMemo(
-    () => avalanche(cards.map((c) => ({ id: c.id, balance: c.balance, apr: c.apr ?? 22, minimum: c.minimumPayment ?? Math.max(25, c.balance * 0.02) })), monthly),
-    [cards, monthly],
+    () => avalanche(cards.map((c) => ({ id: c.id, balance: c.balance, apr: aprOf(c) ?? 22, minimum: minOf(c) ?? Math.max(25, c.balance * 0.02) })), monthly),
+    [cards, monthly, edits],
   )
 
   if (!accounts) return <Spinner label="Loading cards" />
   return (
     <div className="page">
-      <div className="page-head"><div><h1>Credit cards</h1><p>Balances, utilization and a plan to pay them down.</p></div></div>
+      <div className="page-head"><div><h1>Credit cards</h1><p>Balances, utilization and a plan to pay them down. Cards {money(totalBalance)} · loans <Link to="/loans">{money(loansOwed)}</Link> · all debts {money(totalBalance + loansOwed)}.</p></div></div>
       {cards.length === 0 ? (
         <section className="card"><div className="empty"><p>No credit cards connected.</p><Link className="btn btn-primary" to="/connect">Connect an account</Link></div></section>
       ) : (
@@ -57,10 +62,17 @@ export function CreditCards() {
                   {u && <Meter value={u.pct / 100} over={u.band === 'high' || u.band === 'fair'} label={`${displayName(c)} utilization ${u.pct.toFixed(0)}%`} />}
                   <div className="facts small">
                     <span><b>{u ? `${u.pct.toFixed(0)}%` : '—'}</b> used</span>
-                    <span><b>{c.apr !== undefined ? `${c.apr.toFixed(2)}%` : '—'}</b> APR</span>
-                    <span><b>{c.minimumPayment !== undefined ? money(c.minimumPayment) : '—'}</b> minimum</span>
-                    <span>Due <b>{c.nextPaymentDue ? shortDate(c.nextPaymentDue) : '—'}</b></span>
+                    <span><b>{aprOf(c) !== undefined ? `${aprOf(c)!.toFixed(2)}%` : '—'}</b> APR</span>
+                    <span><b>{minOf(c) !== undefined ? money(minOf(c)!) : '—'}</b> minimum</span>
+                    <span>Due <b>{dueOf(c) ? shortDate(dueOf(c)!) : '—'}</b></span>
                   </div>
+                  {(c.apr === undefined || c.minimumPayment === undefined || !c.nextPaymentDue) && (
+                    <div className="form-grid compact">
+                      <NumberField id={`apr-${c.id}`} label="APR" suffix="%" step="0.01" value={aprOf(c) ?? 22} onChange={(v) => setEdits((e) => ({ ...e, [c.id]: { ...e[c.id], apr: v } }))} />
+                      <NumberField id={`min-${c.id}`} label="Minimum" prefix="$" value={minOf(c) ?? Math.max(25, c.balance * 0.02)} onChange={(v) => setEdits((e) => ({ ...e, [c.id]: { ...e[c.id], minimum: v } }))} />
+                      <label className="field"><span>Due date</span><input className="input" type="date" value={dueOf(c) ?? ''} onChange={(e) => setEdits((prev) => ({ ...prev, [c.id]: { ...prev[c.id], due: e.target.value } }))} /></label>
+                    </div>
+                  )}
                 </div>
               )
             })}

@@ -4,7 +4,7 @@ import { Meter } from '../components/BarChart'
 import { NumberField, Stat } from '../components/Controls'
 import { Spinner } from '../components/Spinner'
 import { useData } from '../lib/DataProvider'
-import { addMonthsToDate, equity, monthlyPayment, monthsBetween, payoff, refinance, yearlySchedule } from '../lib/debt'
+import { addMonthsToDate, equity, monthlyPayment, monthsBetween, payoff, refinance, scheduleYearLabel, yearlySchedule } from '../lib/debt'
 import { displayName, maskLabel, money, moneyWhole } from '../lib/format'
 import type { Account } from '../lib/schema'
 
@@ -26,7 +26,7 @@ function LoanCard({ a }: { a: Account }) {
   const [extra, setExtra] = useState(0)
   const [homeValue, setHomeValue] = useState(a.propertyValue ?? 0)
   const [newRate, setNewRate] = useState(Math.max(0, Math.round(((a.apr ?? 6.5) - 1) * 100) / 100))
-  const [newTerm, setNewTerm] = useState(isMortgage ? 30 : Math.max(1, Math.ceil(left / 12)))
+  const [newTerm, setNewTerm] = useState(Math.max(1, Math.ceil(left / 12)))
   const [costs, setCosts] = useState(isMortgage ? Math.round(balance * 0.02) : 0)
   const [showSchedule, setShowSchedule] = useState(false)
 
@@ -42,7 +42,7 @@ function LoanCard({ a }: { a: Account }) {
       <div className="card-head">
         <div style={{ minWidth: 0 }}>
           <h2 id={`loan-${id}`}>{displayName(a)}</h2>
-          <p className="muted small">{[a.institution, maskLabel(a.mask), a.originationDate ? `since ${a.originationDate.slice(0, 4)}` : null].filter(Boolean).join(' · ')}</p>
+          <p className="muted small">{[a.institution || (a.plaidAccountId ? null : 'Manual'), maskLabel(a.mask), a.originationDate ? `since ${a.originationDate.slice(0, 4)}` : null].filter(Boolean).join(' · ') || 'Add lender in the Davey app'}</p>
         </div>
         <strong className="num negative loan-balance">{money(balance)}</strong>
       </div>
@@ -75,7 +75,7 @@ function LoanCard({ a }: { a: Account }) {
                 <thead><tr><th scope="col">Year</th><th scope="col">Principal</th><th scope="col">Interest</th><th scope="col">Balance</th></tr></thead>
                 <tbody>
                   {schedule.map((r) => (
-                    <tr key={r.year}><th scope="row">{new Date().getFullYear() + r.year - 1}</th><td className="num">{moneyWhole(r.principal)}</td><td className="num">{moneyWhole(r.interest)}</td><td className="num">{moneyWhole(r.endBalance)}</td></tr>
+                    <tr key={r.year}><th scope="row">{scheduleYearLabel(r.year)}</th><td className="num">{moneyWhole(r.principal)}</td><td className="num">{moneyWhole(r.interest)}</td><td className="num">{moneyWhole(r.endBalance)}</td></tr>
                   ))}
                 </tbody>
               </table>
@@ -93,7 +93,7 @@ function LoanCard({ a }: { a: Account }) {
           <div className="stats">
             <Stat label="New payment" value={money(refi.newPayment)} sub={`${refi.monthlySavings >= 0 ? 'saves' : 'costs'} ${money(Math.abs(refi.monthlySavings))}/mo`} tone={refi.monthlySavings >= 0 ? 'positive' : 'negative'} />
             <Stat label="Break-even" value={refi.breakEvenMonths === Infinity ? 'Never' : fmtMonths(refi.breakEvenMonths)} />
-            <Stat label="Lifetime interest" value={moneyWhole(Math.abs(refi.lifetimeSavings))} tone={refi.lifetimeSavings >= 0 ? 'positive' : 'negative'} sub={refi.lifetimeSavings >= 0 ? 'saved after costs' : 'more after costs'} />
+            <Stat label="Lifetime interest" value={moneyWhole(Math.abs(refi.lifetimeSavings))} tone={refi.lifetimeSavings >= 0 ? 'positive' : 'negative'} sub={refi.lifetimeSavings >= 0 ? 'saved vs remaining term, after costs' : 'more vs remaining term, after costs'} />
           </div>
         </div>
 
@@ -130,6 +130,9 @@ export function Loans() {
   return (
     <div className="page">
       <div className="page-head"><div><h1>Mortgages & loans</h1><p>Payoff dates, extra payments, refinancing and home equity.</p></div>{loans.length > 0 && <Stat label="Total owed" value={money(total)} tone="negative" />}</div>
+      {loans.some((a) => a.institution && /shellpoint/i.test(a.institution)) && (
+        <p className="muted small">Shellpoint sync status is on <Link to="/accounts">Accounts</Link>.</p>
+      )}
       {loans.length === 0 ? (
         <section className="card"><div className="empty"><p>No loans or mortgages connected.</p><Link className="btn btn-primary" to="/connect">Connect an account</Link></div></section>
       ) : (

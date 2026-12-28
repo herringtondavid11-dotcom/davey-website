@@ -10,14 +10,13 @@ import { cashFlow, currentMonth, monthLabel, summarize } from '../lib/budget'
 import { useData } from '../lib/DataProvider'
 import { fetchAllTransactions } from '../lib/data'
 import { netWorth } from '../lib/finance'
-import { money, moneyWhole, percentText } from '../lib/format'
+import { axisDayLabel, spansOverYear } from '../lib/chartAxis'
+import { changePercent, money, moneyWhole, percentText } from '../lib/format'
 import { RANGES, categoryComparison, netWorthSeries, rangeStart, week, type Range } from '../lib/overviewInsights'
 import { detectRecurring } from '../lib/recurring'
 import type { Transaction } from '../lib/schema'
 import { normalizeBudget } from '../lib/tables'
 import { useTable } from '../lib/useTable'
-
-const SHORT_DAY = new Intl.DateTimeFormat('en-US', { month: 'short', day: 'numeric' })
 
 // The redesigned Overview (same cards as the app's OverviewView): net worth trend, this week, cash flow with net
 // savings, spending by category vs last month, the monthly budget, goals snapshot, and the 5 latest transactions.
@@ -93,7 +92,7 @@ export function Overview() {
               <div className="label" id="nw">Net worth</div>
               <div className="value num" data-testid="net-worth">{money(worth.net)}</div>
               <div className={'nw-change num ' + (change >= 0 ? 'up' : 'down')} data-testid="net-worth-change">
-                {change >= 0 ? '+' : ''}{money(change)}{first !== 0 && ` (${change >= 0 ? '+' : ''}${pct(change / Math.abs(first))})`} · {range}
+                {change >= 0 ? '+' : ''}{money(change)}{first !== 0 && ` (${changePercent(change / Math.abs(first))})`} · {range}
               </div>
             </div>
             <div className="segmented compact on-navy" role="group" aria-label="Net worth range">
@@ -102,7 +101,7 @@ export function Overview() {
           </div>
           {series.length > 1 && (
             <LineChart fitRange label={`Net worth, ${range}`} height={170} format={compact}
-              points={series.map((p) => ({ label: SHORT_DAY.format(new Date(`${p.date}T12:00:00`)), title: `${p.date}: ${moneyWhole(p.net)}`, values: { net: p.net } }))}
+              points={series.map((p) => ({ label: axisDayLabel(p.date, spansOverYear(series.map((x) => x.date))), title: `${p.date}: ${moneyWhole(p.net)}`, values: { net: p.net } }))}
               series={[{ key: 'net', name: 'Net worth', className: 'mark-gold' }]} />
           )}
           <div className="split">

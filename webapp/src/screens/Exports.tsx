@@ -5,7 +5,26 @@ import { useData } from '../lib/DataProvider'
 import { fetchTransactionsBetween } from '../lib/data'
 import { accountNameMap, accountsCsv, download, fullZip, summaryPdf, transactionsCsv } from '../lib/exports'
 import { displayName } from '../lib/format'
-import type { Usage } from '../lib/schema'
+import type { Account, Usage } from '../lib/schema'
+
+function exportAccounts(list: Account[]): Account[] {
+  const seen = new Set<string>()
+  const out: Account[] = []
+  for (const a of list.filter((x) => !x.hidden)) {
+    const key = `${(a.institution ?? '').toLowerCase()}|${(a.mask ?? '').slice(-4)}|${a.type}|${displayName(a).toLowerCase()}`
+    if (seen.has(key) || (a.mask && seen.has(`mask:${a.institution}|${a.mask}|${a.type}`))) continue
+    seen.add(key)
+    if (a.mask) seen.add(`mask:${a.institution}|${a.mask}|${a.type}`)
+    out.push(a)
+  }
+  return out
+}
+
+function accountOptionLabel(a: Account): string {
+  const mask = a.mask ? ` ••${a.mask.slice(-4)}` : ''
+  const bank = a.institution || (a.plaidAccountId ? '' : 'Manual')
+  return [displayName(a) + mask, bank].filter(Boolean).join(' · ')
+}
 
 type Range = 'this-month' | 'last-month' | 'ytd' | 'last-year' | 'custom'
 const pad = (n: number) => String(n).padStart(2, '0')
@@ -85,7 +104,7 @@ export function Exports() {
             <span>Account</span>
             <select className="input" value={accountId} onChange={(e) => setAccountId(e.target.value)}>
               <option value="">All accounts</option>
-              {(accounts ?? []).filter((a) => !a.hidden).map((a) => <option key={a.id} value={a.id}>{displayName(a)}{a.mask ? ` ••${a.mask.slice(-4)}` : ''}</option>)}
+              {exportAccounts(accounts ?? []).map((a) => <option key={a.id} value={a.id}>{accountOptionLabel(a)}</option>)}
             </select>
           </label>
           {range === 'custom' && (

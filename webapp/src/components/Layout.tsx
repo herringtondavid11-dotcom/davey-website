@@ -8,6 +8,7 @@ import { MoreIcon, PlusIcon, SignOutIcon, SparkleIcon } from './Icons'
 import { Spinner } from './Spinner'
 import { AskAI } from './AskAI'
 import { IdleWarning } from './IdleWarning'
+import { StaleSyncBanner } from './StaleSyncBanner'
 import { NAV_GROUPS, TAB_ITEMS, openAsk } from './nav'
 
 function Retry({ primary, onRetry }: { primary?: boolean; onRetry: () => Promise<void> }) {
@@ -75,7 +76,7 @@ export function Layout() {
     <div className="shell">
       <a className="skip-link" href="#main">Skip to content</a>
       <aside className="sidebar" aria-label="Davey">
-        <a className="brand" href="/">
+        <a className="brand" href={import.meta.env.BASE_URL}>
           <img src={`${import.meta.env.BASE_URL}icon-96.png`} alt="" width="32" height="32" />
           Davey
         </a>
@@ -124,6 +125,7 @@ export function Layout() {
         {blocked ? <DataNotice /> : (
           <Suspense fallback={<Spinner />}>
             <DataNotice banner={dataFree} />
+            {!dataFree && <StaleSyncBanner />}
             <Outlet />
           </Suspense>
         )}

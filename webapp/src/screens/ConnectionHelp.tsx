@@ -2,6 +2,7 @@ import { useMemo, useState, type FormEvent } from 'react'
 import { Link, useLocation } from 'react-router-dom'
 import { ConnectionRow } from '../components/ConnectionStatus'
 import { readLinkIssue, reportIssue } from '../lib/plaid'
+import { staleConnections } from '../lib/staleSync'
 import { normalizeItem } from '../lib/tables'
 import { useTable } from '../lib/useTable'
 
@@ -28,7 +29,7 @@ export function ConnectionHelp() {
   const [includeIds, setIncludeIds] = useState(true)
   const [busy, setBusy] = useState(false)
   const [result, setResult] = useState<null | { sent: true } | { sent: false; mailto: string }>(null)
-  const issues = connections.filter((c) => c.health !== 'ok')
+  const issues = staleConnections(connections)
 
   async function submit(e: FormEvent) {
     e.preventDefault()

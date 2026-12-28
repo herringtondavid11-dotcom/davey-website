@@ -9,9 +9,10 @@ import { Spinner } from '../components/Spinner'
 import { useData } from '../lib/DataProvider'
 import { maskLabel, money, moneyWhole } from '../lib/format'
 import {
-  compactName, historyIsEstimated, normalizeSnapshots, periods, pointsSince, portfolioSeries, RANGES, rangeStart,
+  compactName, groupHoldingsByTicker, historyIsEstimated, normalizeSnapshots, periods, pointsSince, portfolioSeries, RANGES, rangeStart,
   timeWeightedReturn, type Range,
 } from '../lib/investments'
+import { axisDayLabel, spansOverYear } from '../lib/chartAxis'
 import { itemStatuses, syncInvestments, type ItemStatus } from '../lib/plaid'
 import { normalizeHoldings } from '../lib/tables'
 import { useTable } from '../lib/useTable'
@@ -25,8 +26,6 @@ type SortKey = 'value' | 'gain' | 'ticker' | 'share'
 
 // One formatter for every chart label: toLocaleDateString with options builds a new one per call, which made opening
 // Investments a 150-250 ms stall with a year of daily values (QA #6).
-const SHORT_DAY = new Intl.DateTimeFormat('en-US', { month: 'short', day: 'numeric', timeZone: 'UTC' })
-
 export function Investments() {
   const { accounts } = useData()
   const holdingsT = useTable('holdings')
@@ -36,6 +35,7 @@ export function Investments() {
   const [range, setRange] = useState<Range>('1Y')
   const [granularity, setGranularity] = useState<'monthly' | 'quarterly' | 'annual'>('monthly')
   const [sort, setSort] = useState<SortKey>('value')
+  const [mergeTickers, setMergeTickers] = useState(false)
   const [refreshing, setRefreshing] = useState(false)
   const [notice, setNotice] = useState('')
   useEffect(() => { void itemStatuses().then(setStatuses) }, [])
@@ -62,7 +62,7 @@ export function Investments() {
   const rangeChange = window.length > 1 ? window[window.length - 1].value - window[0].value : undefined
   const estimated = historyIsEstimated(snapshots, ids)
   const growth = periods(series, granularity, granularity === 'monthly' ? 12 : granularity === 'quarterly' ? 8 : 3, today())
-  const best = growth.filter((p) => p.returnFraction !== undefined).sort((a, b) => (b.returnFraction ?? 0) - (a.returnFraction ?? 0))[0]
+  const best = growth.filter((p) => p.returnFraction !== undefined && (p.startValue !== 0 || p.endValue !== 0)).sort((a, b) => (b.returnFraction ?? 0) - (a.returnFraction ?? 0))[0]
   const setupNeeded = statuses.filter((s) => s.investments_status === 'needs_consent' && invest.some((a) => a.itemId === s.item_id))
 
   // Allocation by asset class (five slots, the rest folds into Other) and by account.
@@ -74,9 +74,10 @@ export function Investments() {
   const holdingsTotal = holdings.reduce((s, h) => s + h.value, 0) || 1
   const sortedTypes = [...byType].sort((a, b) => b[1] - a[1])
   const alloc: [string, number][] = sortedTypes.length > 6 ? [...sortedTypes.slice(0, 5), ['Other', sortedTypes.slice(5).reduce((s, [, v]) => s + v, 0)]] : sortedTypes
-  const byAccount = invest.map((a) => [compactName(a), a.balance] as const).filter(([, v]) => v > 0).sort((a, b) => b[1] - a[1])
+  const byAccount = invest.map((a) => [compactName(a), a.balance] as const).sort((a, b) => b[1] - a[1])
 
-  const sortedHoldings = [...holdings].sort((x, y) => {
+  const holdingRows = mergeTickers ? groupHoldingsByTicker(holdings) : holdings
+  const sortedHoldings = [...holdingRows].sort((x, y) => {
     if (sort === 'ticker') return (x.ticker ?? x.name).localeCompare(y.ticker ?? y.name)
     if (sort === 'gain') return (y.value - (y.costBasis ?? y.value)) - (x.value - (x.costBasis ?? x.value))
     return y.value - x.value
@@ -140,9 +141,9 @@ export function Investments() {
             </div>
             {window.length > 1 ? (
               <>
-                <p className="muted small">{rangeChange !== undefined && `${rangeChange >= 0 ? '+' : ''}${moneyWhole(rangeChange)} · `}{pct(rangeReturn)} time-weighted (deposits and withdrawals left out)</p>
+                <p className="muted small">{rangeChange !== undefined && `Value ${rangeChange >= 0 ? '+' : ''}${moneyWhole(rangeChange)} · `}Return {pct(rangeReturn)} (deposits left out)</p>
                 <LineChart fitRange label={`Portfolio value, ${range}`} format={compact}
-                  points={window.map((p) => ({ label: SHORT_DAY.format(new Date(p.date + 'T12:00:00Z')), title: `${p.date}: ${moneyWhole(p.value)}`, values: { value: p.value } }))}
+                  points={window.map((p) => ({ label: axisDayLabel(p.date, spansOverYear(window.map((x) => x.date))), title: `${p.date}: ${moneyWhole(p.value)}`, values: { value: p.value } }))}
                   series={[{ key: 'value', name: 'Value', className: 'mark-gold' }]} />
               </>
             ) : <p className="muted">History appears after the first sync{setupNeeded.length ? ' (finish setup above)' : ''}.</p>}
@@ -197,6 +198,7 @@ export function Investments() {
                 <h2 id="holdings">Holdings</h2>
                 <label className="holdings-sort small">Sort <select className="input" value={sort} onChange={(e) => setSort(e.target.value as SortKey)}>
                   <option value="value">Value</option><option value="gain">Gain</option><option value="ticker">Name</option></select></label>
+                <button type="button" className="btn btn-secondary btn-sm" aria-pressed={mergeTickers} onClick={() => setMergeTickers((v) => !v)}>{mergeTickers ? 'By account' : 'Merge tickers'}</button>
               </div>
               <div className="table-wrap">
                 <table className="data-table">
@@ -204,7 +206,7 @@ export function Investments() {
                   <tbody>{sortedHoldings.map((h) => {
                     const g = h.costBasis !== undefined ? h.value - h.costBasis : undefined
                     return (
-                      <tr key={`${h.accountId}-${h.id}`}>
+                      <tr key={`${'accountId' in h ? h.accountId : 'all'}-${h.id}`}>
                         <th scope="row"><span className="ticker">{h.ticker ?? '—'}</span> <span className="muted holding-name">{h.name}</span></th>
                         <td className="num hide-sm">{h.quantity.toLocaleString('en-US', { maximumFractionDigits: 4 })}</td>
                         <td className="num">{moneyWhole(h.value)}</td>

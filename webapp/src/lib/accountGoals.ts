@@ -80,6 +80,16 @@ export function signedCents(a: Account): number {
   return cents(isLiability(a) ? -Math.abs(a.balance) : a.balance)
 }
 
+/** Goal column: savings target, or for a debt the balance still owed at the goal (not the leftover delta). */
+export function goalDisplayCents(r: GoalRow): number | undefined {
+  if (r.goal === undefined) return undefined
+  return r.isDebt ? Math.max(0, r.goal) : Math.max(0, r.goal)
+}
+
+export function groupGoalCents(rows: GoalRow[]): number {
+  return rows.reduce((s, r) => s + (goalDisplayCents(r) ?? 0), 0)
+}
+
 export type AccountGroup = 'cash' | 'savings' | 'credit' | 'loans' | 'investments' | 'other'
 export const GROUPS: { key: AccountGroup; title: string }[] = [
   { key: 'cash', title: 'Cash' },

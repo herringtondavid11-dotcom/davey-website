@@ -1,4 +1,5 @@
-import { displayName, money, shortDate } from '../lib/format'
+import { canonicalCategory } from '../lib/categories'
+import { displayName, money, shortDateYear } from '../lib/format'
 import type { Account, Transaction } from '../lib/schema'
 
 function initial(name: string) {
@@ -6,7 +7,7 @@ function initial(name: string) {
 }
 
 export function TransactionRow({ t, account, onSelect, showDate = true }: { t: Transaction; account?: Account; onSelect?: (t: Transaction) => void; showDate?: boolean }) {
-  const sub = [t.pending ? 'Pending' : null, showDate ? shortDate(t.date) : null, t.category ?? 'Uncategorized', account ? displayName(account) : null].filter(Boolean).join(' · ')
+  const sub = [t.pending ? 'Pending' : null, showDate ? shortDateYear(t.date) : null, canonicalCategory(t.category), account ? displayName(account) : null].filter(Boolean).join(' · ')
   const content = (
     <>
       <span className="avatar alt" aria-hidden>{initial(t.name)}</span>

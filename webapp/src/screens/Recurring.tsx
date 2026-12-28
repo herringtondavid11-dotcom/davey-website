@@ -65,7 +65,7 @@ function RecurringRow({ r, account }: { r: Recurring; account?: string }) {
       <span className="row-main">
         <span className="row-title" style={{ display: 'block' }}>{r.name}</span>
         <span className="row-sub" style={{ display: 'block' }}>
-          {[FREQUENCY_LABEL[r.frequency], `next ${shortDate(r.nextDate)}`, account].filter(Boolean).join(' · ')}
+          {[FREQUENCY_LABEL[r.frequency], r.lastDate ? `last ${shortDate(r.lastDate)}` : null, `next ${shortDate(r.nextDate)}`, account].filter(Boolean).join(' · ')}
         </span>
       </span>
       <span className={'row-amount ' + (r.kind === 'income' ? 'positive' : '')}>
@@ -119,7 +119,7 @@ export function RecurringScreen() {
         <section className="card card-pad" aria-labelledby="cal-title">
           <div className="cal-top">
             <h2 id="cal-title">Calendar</h2>
-            <MonthPicker month={month} onChange={(m) => { setMonth(m); setSelected(null) }} />
+            <MonthPicker month={month} allowFuture onChange={(m) => { setMonth(m); setSelected(null) }} />
           </div>
           <Calendar month={month} items={items} selected={selected} onSelect={setSelected} />
           <div className="legend cal-legend" aria-hidden>

@@ -463,7 +463,14 @@ export async function saveMonthlyBudget(categoryName: string, amount: number, ex
 
 /** The category record ID for a category name, for writing a transaction's category. */
 export function categoryID(data: DaveyData, name: string): string | undefined {
-  for (const r of data.records.values()) if (r.entity === 'category' && r.payload.name === name) return r.id
+  const want = name.trim().toLowerCase()
+  const dining = /^(dining|dining out)$/i.test(name.trim())
+  for (const r of data.records.values()) {
+    if (r.entity !== 'category' || typeof r.payload.name !== 'string') continue
+    const got = r.payload.name.trim()
+    if (got.toLowerCase() === want) return r.id
+    if (dining && /^(dining|dining out)$/i.test(got)) return r.id
+  }
   return undefined
 }
 

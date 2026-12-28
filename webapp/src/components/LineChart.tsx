@@ -79,8 +79,10 @@ export function LineChart({ points, series, format, height = 220, label, stacked
 
   const onMove = (e: React.PointerEvent<SVGRectElement>) => {
     const r = (e.currentTarget as SVGRectElement).getBoundingClientRect()
-    const rel = (e.clientX - r.left) / r.width
-    setHover(Math.min(points.length - 1, Math.max(0, Math.round(rel * (points.length - 1)))))
+    const rel = r.width <= 0 ? 0 : (e.clientX - r.left) / r.width
+    // Include the leftmost point: a pointer on the plot's left edge still maps to index 0.
+    const clamped = Math.min(1, Math.max(0, rel))
+    setHover(Math.min(points.length - 1, Math.max(0, Math.round(clamped * (points.length - 1)))))
   }
 
   return (
@@ -118,7 +120,7 @@ export function LineChart({ points, series, format, height = 220, label, stacked
             <text key={i} className="axis" x={x(i)} y={height - 6} textAnchor={i === 0 ? 'start' : i === points.length - 1 ? 'end' : 'middle'}>{p.label}</text>
           ) : null))}
           {hover !== null && points[hover] && <line className="baseline" x1={x(hover)} x2={x(hover)} y1={pad.t} y2={pad.t + plotH} />}
-          <rect className="hit" x={pad.l} y={pad.t} width={plotW} height={plotH} tabIndex={0} role="img"
+          <rect className="hit" x={Math.max(0, pad.l - 8)} y={pad.t} width={plotW + 16} height={plotH} tabIndex={0} role="img"
             aria-label={hover !== null && points[hover] ? readout(hover) : `${label}. Use the arrow keys to read values.`}
             onPointerMove={onMove} onPointerLeave={() => setHover(null)}
             onKeyDown={(e) => {

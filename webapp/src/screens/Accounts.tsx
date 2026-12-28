@@ -15,7 +15,7 @@ import {
   BUILT_IN, categoryTotals, filterRows, rowsFor, sections as groupRows, sortRows, suggestion,
   type AccountCategory, type GroupBy, type Row, type Section, type SortBy,
 } from '../lib/accountCategories'
-import { fraction, goalRow, signedCents, summary } from '../lib/accountGoals'
+import { fraction, goalRow, groupGoalCents, signedCents, summary } from '../lib/accountGoals'
 import { useData } from '../lib/DataProvider'
 import { refreshData, setAccountCategory, setAccountHidden, updateAccountGoal, updateAccountNickname, updateAccountUsage } from '../lib/data'
 import { isLiability } from '../lib/finance'
@@ -430,7 +430,7 @@ export function Accounts() {
             <div className="value num" data-testid="accounts-total">{money(totals.totalBalance / 100)}</div>
           </div>
           <div className="goals-head-goals">
-            <div className="label">Goals</div>
+            <div className="label">Goal progress</div>
             <strong className="num">{money(totals.totalGoals / 100)}</strong>
           </div>
         </div>
@@ -572,7 +572,7 @@ function AccountsTable({ secs, grouped, categories, onPick, onManage, sort, dir,
                 <tr className="subtotal">
                   <th scope="row" colSpan={3}>{g.category && <i className={`swatch cc-${g.category.color}`} aria-hidden="true" />}{g.title} <span className="muted small">· {g.rows.length}</span></th>
                   <td className="num">{money(g.total / 100)}</td>
-                  <td className="num">{g.goals.goalCount ? money(g.goals.totalGoals / 100) : '—'}</td>
+                  <td className="num">{g.goals.goalCount ? money(groupGoalCents(g.rows.map((row) => goalRow(row.account))) / 100) : '—'}</td>
                   <td className="num">{g.goals.fraction !== undefined ? percentText(g.goals.fraction * 100) : '—'}</td>
                   <td />
                 </tr>
