@@ -1,0 +1,15 @@
+.import-drop {
+  display: grid;
+  gap: 6px;
+  place-items: center;
+  text-align: center;
+  padding: 36px 20px;
+  border: 1.5px dashed var(--border);
+  border-radius: var(--radius);
+  background: var(--surface);
+  cursor: pointer;
+}
+.import-drop.over { border-color: var(--gold); background: var(--cream); }
+.import-drop input { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+.import-pending { display: grid; gap: 12px; padding: 12px 0; border-top: 1px solid var(--border); }
+.import-pending:first-of-type { border-top: 0; }

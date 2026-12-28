@@ -29,6 +29,7 @@ const PAGE_TITLES: Record<string, string> = {
   '/settings': 'Settings',
   '/more': 'More',
   '/connect': 'Connect an account',
+  '/import': 'Import',
   '/oauth': 'Connecting your account',
   '/login': 'Sign in',
   '/signup': 'Create your account',
@@ -55,6 +56,7 @@ const ResetLinkExpired = lazy(() => import('./screens/ResetPassword').then((m) =
 const Transactions = lazy(() => import('./screens/Transactions').then((m) => ({ default: m.Transactions })))
 const Overview = lazy(() => import('./screens/Overview').then((m) => ({ default: m.Overview })))
 const Connect = lazy(() => import('./screens/Connect').then((m) => ({ default: m.Connect })))
+const ImportStatement = lazy(() => import('./screens/ImportStatement').then((m) => ({ default: m.ImportStatement })))
 const OAuthReturn = lazy(() => import('./screens/Connect').then((m) => ({ default: m.OAuthReturn })))
 const Accounts = lazy(() => import('./screens/Accounts').then((m) => ({ default: m.Accounts })))
 const Budget = lazy(() => import('./screens/Budget').then((m) => ({ default: m.Budget })))
@@ -200,6 +202,7 @@ export function AppRoutes() {
         <Route index element={<Overview />} />
         <Route path="/transactions" element={<Transactions />} />
         <Route path="/connect" element={<Connect />} />
+        <Route path="/import" element={<ImportStatement />} />
         <Route path="/oauth" element={<OAuthReturn />} />
         <Route path="/settings" element={<Settings />} />
         <Route path="/profile" element={<ProfilePage />} />
