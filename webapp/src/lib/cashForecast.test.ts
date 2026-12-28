@@ -34,6 +34,26 @@ describe('near-term forecast inputs', () => {
     expect(inputs.monthlyIncome).toBeGreaterThan(0)
     expect(inputs.monthlyBills + inputs.monthlyVariable).toBeGreaterThan(0)
   })
+
+  it('counts a mortgage or card payment once, not in spending and again as a debt payment', () => {
+    const withDebts = [
+      ...accounts,
+      normalizeAccount({ id: 'loan', name: 'Home Mortgage', type: 'loan', subtype: 'mortgage', current_balance: 200000, minimum_payment: 1200 }),
+    ]
+    const paid = [
+      ...transactions,
+      ...['2026-01', '2026-02', '2026-03', '2026-04', '2026-05', '2026-06'].flatMap((month) => [
+        monthTx(month, '05', 1200, 'Rocket Mortgage', 'Home'),
+        monthTx(month, '08', 50, 'CHASE CREDIT CRD AUTOPAY', 'Transfer'),
+        monthTx(month, '09', 80, 'Auto Loan Payment', 'Home'),
+      ]),
+    ]
+    const inputs = deriveForecastInputs(withDebts, paid, [], now)
+    const baseline = deriveForecastInputs(accounts, transactions, [], now)
+    expect(inputs.monthlyBills + inputs.monthlyVariable).toBeCloseTo(baseline.monthlyBills + baseline.monthlyVariable, 5)
+    expect(inputs.monthlyDebtPayment).toBeGreaterThan(baseline.monthlyDebtPayment)
+    expect(inputs.debts.some((d) => d.id === 'loan')).toBe(true)
+  })
 })
 
 describe('projectCashForecast', () => {

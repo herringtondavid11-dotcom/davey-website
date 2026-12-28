@@ -2,7 +2,7 @@
 // Builds on recurring detection, cash-flow averages, and the same debt buckets as Future.
 // Hidden accounts are skipped (same rule as netWorth). Duplicate copies are already hidden.
 
-import { averages, cashFlow, currentMonth } from './budget'
+import { averages, cashFlow, currentMonth, isTransfer } from './budget'
 import { payoff } from './debt'
 import { netWorth } from './finance'
 import { accountBucket, assumedApr, assumedMinimum, type BaselineAccount } from './futureBaseline'
@@ -72,6 +72,22 @@ export function visibleAccounts<T extends { hidden?: boolean }>(accounts: T[]): 
   return accounts.filter((a) => !a.hidden)
 }
 
+const DEBT_PAYMENT = /mortgage|loan payment|loan pmt|auto loan|student loan|card payment|credit card|payment thank you|autopay/i
+
+/**
+ * Transfers and debt payments. Cash-flow already drops transfers; mortgage, loan,
+ * and card payments often stay in spending, and the forecast also subtracts the
+ * scheduled debt payment. Count each of those once.
+ */
+export function isDebtPayment(t: Pick<Transaction, 'category' | 'name'>): boolean {
+  if (isTransfer(t)) return true
+  return DEBT_PAYMENT.test(`${t.category ?? ''} ${t.name}`)
+}
+
+function isDebtBill(name: string): boolean {
+  return DEBT_PAYMENT.test(name)
+}
+
 function monthLabel(now: Date, offset: number): string {
   const d = new Date(now.getFullYear(), now.getMonth() + offset, 1)
   return d.toLocaleDateString('en-US', { month: 'short', year: '2-digit' })
@@ -128,11 +144,13 @@ export function deriveForecastInputs(
 
   const today = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`
   const posted = transactions.filter((t) => !t.pending)
-  const recurring = mergeStored(detectRecurring(posted, today), stored, today)
+  // Debt payments stay out of the spending baseline. They are applied below as monthlyDebtPayment.
+  const forSpend = posted.filter((t) => !isDebtPayment(t))
+  const recurring = mergeStored(detectRecurring(forSpend, today), stored, today)
   const monthlyIncomeRecurring = sumMonthly(recurring, (r) => r.kind === 'income')
-  const monthlyBills = sumMonthly(recurring, (r) => r.kind !== 'income')
+  const monthlyBills = sumMonthly(recurring, (r) => r.kind !== 'income' && !isDebtBill(r.name))
 
-  const months = cashFlow(posted, currentMonth(now), 6)
+  const months = cashFlow(forSpend, currentMonth(now), 6)
   const avg = averages(months)
   const monthlyIncome = monthlyIncomeRecurring > 0 ? monthlyIncomeRecurring : Math.max(0, avg.income)
   const monthlyVariable = Math.max(0, avg.spending - monthlyBills)
