@@ -56,6 +56,7 @@ export const NAV_GROUPS: { label?: string; items: NavItem[] }[] = [
     items: [
       { to: '/household', label: 'Household', icon: UsersIcon },
       { to: '/profile', label: 'Profile', icon: ProfileIcon },
+      { to: '/import', label: 'Import', icon: DownloadIcon },
       { to: '/exports', label: 'Exports', icon: DownloadIcon },
       { to: '/help', label: 'Connection help', icon: HelpIcon },
       { to: '/settings', label: 'Settings', icon: SettingsIcon },

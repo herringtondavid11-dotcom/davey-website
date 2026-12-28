@@ -1,5 +1,14 @@
 # Server changes for Davey on the web
 
+## Statement import files (2026-12-28) — owner applies
+
+The Import page writes transactions and statement details through `push_household_records`. Original files need a private Storage bucket.
+
+1. Apply `migrations/20261228_statement_files.sql`. It creates the private `statement-files` bucket and household-member policies. The bucket is not public.
+2. Until that runs, import still saves rows; the page notes that file storage is not set up yet.
+
+Do not apply this from the agent. `verify_jwt` is unchanged.
+
 ## Bank transactions sync (2026-12-27) — owner applies, one step at a time
 
 The web app changes in this PR take effect when the site is deployed. The steps below are separate, and none of them were run against the live project.
