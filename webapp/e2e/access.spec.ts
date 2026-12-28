@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test'
-import { EMAIL, PASSWORD, TEST_PASS, TEST_PIN, mockBackend, watchConsole } from './mock'
+import { EMAIL, PASSWORD, TEST_PASS, TEST_PIN, completeTwoStep, mockBackend, watchConsole } from './mock'
 
 test('sign-in, sign-up and forgot password all need the company access code first', async ({ page }) => {
   await mockBackend(page, { accessPass: false })
@@ -81,6 +81,7 @@ test('an existing account signs in with its password (no sign-up)', async ({ pag
   await page.getByLabel('Email').fill(EMAIL)
   await page.getByLabel('Password').fill(PASSWORD)
   await page.getByRole('button', { name: 'Sign in', exact: true }).click()
+  await completeTwoStep(page)
   await expect(page.getByRole('heading', { name: 'Overview' })).toBeVisible()
   expect(state.calls.some((c) => c.path.startsWith('/auth/v1/signup'))).toBe(false)
 })
@@ -95,6 +96,7 @@ test('a deep link survives the access code and sign-in', async ({ page }) => {
   await page.getByLabel('Email').fill(EMAIL)
   await page.getByLabel('Password').fill(PASSWORD)
   await page.getByRole('button', { name: 'Sign in', exact: true }).click()
+  await completeTwoStep(page)
   await expect(page).toHaveURL(/\/app\/budget$/)
   await expect(page.getByRole('heading', { name: 'Budget', level: 1 })).toBeVisible()
 })
@@ -131,6 +133,7 @@ test('a Plaid OAuth return keeps its full query through the access code and sign
   await page.getByLabel('Email').fill(EMAIL)
   await page.getByLabel('Password').fill(PASSWORD)
   await page.getByRole('button', { name: 'Sign in', exact: true }).click()
+  await completeTwoStep(page)
 
   await expect(page.getByRole('heading', { name: 'Name your accounts' })).toBeVisible()
   const creates = await page.evaluate(() => (window as unknown as { __plaidCreates: unknown[] }).__plaidCreates)
@@ -153,6 +156,7 @@ test('signed out for inactivity while at the bank: after signing back in, the OA
   await page.getByLabel('Email').fill(EMAIL)
   await page.getByLabel('Password').fill(PASSWORD)
   await page.getByRole('button', { name: 'Sign in', exact: true }).click()
+  await completeTwoStep(page)
   await expect(page.getByRole('heading', { name: 'Name your accounts' })).toBeVisible()
   const creates = await page.evaluate(() => (window as unknown as { __plaidCreates: unknown[] }).__plaidCreates)
   expect(creates).toEqual([{ token: 'link-production-web-123', receivedRedirectUri: 'http://localhost:4173/app/oauth?oauth_state_id=state-88' }])

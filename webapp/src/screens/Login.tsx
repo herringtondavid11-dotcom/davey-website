@@ -2,6 +2,7 @@ import { useState, type FormEvent } from 'react'
 import { Link, Navigate, useLocation } from 'react-router-dom'
 import { useAuth } from '../auth/AuthProvider'
 import { AuthCard } from '../components/AuthCard'
+import { MfaChallenge } from './MfaChallenge'
 import { authErrorMessage } from '../lib/authErrors'
 import { supabase } from '../lib/supabase'
 
@@ -23,6 +24,7 @@ export function Login() {
     if (error) setError(/not enabled|unsupported provider/i.test(error.message) ? 'Sign in with Apple on the web is coming soon. For now, sign in with email in the Davey app (Settings › Profile) to set a password.' : error.message)
   }
 
+  if (status === 'mfaRequired') return <MfaChallenge />
   if (status !== 'signedOut' && status !== 'loading') return <Navigate to={next.startsWith('/') ? next : '/'} replace />
 
   async function submit(e: FormEvent) {

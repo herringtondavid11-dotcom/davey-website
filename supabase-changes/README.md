@@ -1,5 +1,26 @@
 # Server changes for Davey on the web
 
+## Security: 2-step verification, login activity, and database policies (2026-12-28)
+
+The web app changes take effect when the site is deployed. None of the steps below were run against the live project. Apply them one at a time after review. Do not merge until you are ready: merges to main auto-deploy the site.
+
+1. Apply `migrations/20261228_rls_service_tables.sql`. Adds deny policies on the 24 tables that already have RLS and no policies. Clients still cannot read them. Edge Functions keep using the service role.
+2. Apply `migrations/20261228_household_helpers_private.sql`. Moves the four household helpers into `private`, updates the matching policies, and updates `push_household_records` so the iPhone app can still save household records.
+3. Apply `migrations/20261228_pg_net_grants.sql`. Revokes public execute on `net.http_post`. Does not move or drop `pg_net`.
+4. Apply `migrations/20261228_login_activity.sql`. Reads each user's own `auth.sessions` rows (device and IP). Does not change session rows.
+5. Apply `migrations/20261228_household_members_lock_identity.sql`. A signed-in user can still change their own display name and AI-history flag. They cannot change `household_id`, `user_id`, or `role`. The iPhone app already updates only those two columns.
+6. Deploy `login-activity` from `functions/login-activity` with `verify_jwt` left **false**. Include `functions/_shared/http.ts`. The function checks the caller's session itself.
+
+Dashboard, not a migration:
+
+- Authentication → Sign In / Providers → Email → turn on **Prevent use of leaked passwords**. This uses Have I Been Pwned. It is available on the Pro plan and above. Existing passwords keep working; a leaked password is rejected the next time someone sets or changes a password, and sign-in can report that the password is weak.
+- TOTP MFA is already available on the project. Leave it optional. Do not turn on a project-wide MFA requirement.
+- Passkeys stay off. Supabase passkey support is experimental and needs a relying-party ID, allowed origins, and iPhone associated domains. Add that later.
+
+`supabase-changes/tests/rls_policy_expectations.sql` and `supabase-changes/tests/household_members_identity.sql` are for a non-production database after the migrations. Do not run them on the live project.
+
+
+
 ## Bank transactions sync (2026-12-27) — owner applies, one step at a time
 
 The web app changes in this PR take effect when the site is deployed. The steps below are separate, and none of them were run against the live project.
