@@ -3,7 +3,7 @@ import { Link } from 'react-router-dom'
 import { Meter } from '../components/BarChart'
 import { MonthPicker, Stat, UsageFilter } from '../components/Controls'
 import { Spinner } from '../components/Spinner'
-import { budgetRows, currentMonth, summarize, type BudgetRow } from '../lib/budget'
+import { budgetRows, currentMonth, setupCategories, summarize, type BudgetRow } from '../lib/budget'
 import { useData } from '../lib/DataProvider'
 import { saveBudget } from '../lib/data'
 import { money } from '../lib/format'
@@ -68,6 +68,11 @@ export function Budget() {
   const summary = useMemo(() => summarize(transactions ?? [], month, usage), [transactions, month, usage])
   const list = useMemo(() => (budgets.result?.rows ?? []).map(normalizeBudget), [budgets.result])
   const { rows, unbudgeted } = useMemo(() => budgetRows(list, summary.byCategory), [list, summary])
+  const setup = useMemo(() => {
+    if (unbudgeted.length || summary.spending > 0) return unbudgeted
+    const taken = new Set(rows.map((r) => r.category.toLowerCase()))
+    return setupCategories(transactions ?? [], list).filter((c) => !taken.has(c.toLowerCase())).map((category) => ({ category, spent: 0 }))
+  }, [unbudgeted, summary.spending, transactions, list, rows])
 
   if (!transactions || !budgets.result) return <Spinner label="Loading budget" />
   if (budgets.error) {
@@ -129,11 +134,11 @@ export function Budget() {
         )}
       </section>
 
-      {unbudgeted.length > 0 && (
+      {setup.length > 0 && (
         <section className="card" aria-labelledby="unb">
           <div className="card-head"><h2 id="unb">{available ? 'Not budgeted' : 'Spending by category'}</h2></div>
           <ul className="list budget-list">
-            {unbudgeted.map((u) => <BudgetLine key={u.category} row={u} editable={available} onSave={(amt) => save(u.category, undefined, amt)} />)}
+            {setup.map((u) => <BudgetLine key={u.category} row={u} editable={available} onSave={(amt) => save(u.category, undefined, amt)} />)}
           </ul>
         </section>
       )}

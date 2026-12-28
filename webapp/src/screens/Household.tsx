@@ -94,7 +94,7 @@ export function Household() {
               <span className="avatar" aria-hidden>{(m.display_name ?? '?').charAt(0).toUpperCase()}</span>
               <div style={{ minWidth: 0 }}>
                 <strong>{m.display_name || 'Member'}{m.is_you && <span className="chip chip-pending">You</span>}</strong>
-                <p className="muted small">{m.joined_at ? `Joined ${shortDate(m.joined_at.slice(0, 10))}` : ''}</p>
+                <p className="muted small">{[m.email, m.joined_at ? `Joined ${shortDate(m.joined_at.slice(0, 10))}` : ''].filter(Boolean).join(' · ')}</p>
               </div>
             </div>
             <div className="row-actions">

@@ -25,7 +25,7 @@ test('exports: CSV, PDF and ZIP downloads', async ({ page }) => {
   const z = readFileSync((await zip.path())!)
   expect(z.readUInt32LE(0)).toBe(0x04034b50)
   expect(z.toString('latin1')).toContain('transactions.csv')
-  await expect(page.getByRole('status')).toContainText('Downloaded')
+  await expect(page.getByText(/Downloaded \d+ transactions?\./)).toBeVisible()
   expect(problems).toEqual([])
 })
 

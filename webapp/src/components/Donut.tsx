@@ -12,7 +12,7 @@ const R = 64
 const W = 22
 
 function shortName(name: string): string {
-  return name.length > 16 ? `${name.slice(0, 15)}…` : name
+  return name.length > 22 ? `${name.slice(0, 21)}…` : name
 }
 
 function arc(start: number, end: number): string {
@@ -61,7 +61,7 @@ export function Donut({ title, slices }: { title: string; slices: DonutSlice[] }
         )}
       </svg>
       <ul className="donut-legend">
-        {slices.slice(0, 4).map((slice) => (
+        {slices.filter((slice) => slice.cents > 0).map((slice) => (
           <li key={slice.id}>
             <i className={slice.className} />
             <span>{slice.name}</span>

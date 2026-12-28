@@ -39,7 +39,7 @@ export interface ScheduleRow {
   endBalance: number
 }
 
-/** Yearly summary of an amortizing loan from today's balance. */
+/** Yearly summary of an amortizing loan from today's balance. `year` is 1 for the first 12 months. */
 export function yearlySchedule(balance: number, ratePct: number, payment: number, maxYears = 40): ScheduleRow[] {
   const r = ratePct / 100 / 12
   const rows: ScheduleRow[] = []
@@ -50,14 +50,21 @@ export function yearlySchedule(balance: number, ratePct: number, payment: number
     for (let m = 0; m < 12 && b > 0.005; m++) {
       const i = b * r
       const p = Math.min(b, payment - i)
-      if (p <= 0) return rows
+      if (p <= 0) return rows.filter((row) => row.principal > 0.005 || row.interest > 0.005)
       interest += i
       principal += p
       b -= p
     }
+    if (principal <= 0.005 && interest <= 0.005) break
     rows.push({ year, interest, principal, endBalance: Math.max(0, b) })
   }
-  return rows
+  return rows.filter((row) => row.principal > 0.005 || row.interest > 0.005 || row.endBalance > 0.005)
+}
+
+/** Calendar year shown for schedule row `year` (1 = the next 12 months), using the year that window ends. */
+export function scheduleYearLabel(year: number, now = new Date()): number {
+  const end = addMonthsToDate(now, year * 12)
+  return end.getFullYear()
 }
 
 export function addMonthsToDate(from: Date, months: number): Date {

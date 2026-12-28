@@ -33,7 +33,7 @@ describe('budget math', () => {
       summarize(list, '2026-10').byCategory,
     )
     expect(rows.map((r) => [r.category, r.spent, r.remaining, r.over])).toEqual([
-      ['Dining', 400, -100, true],
+      ['Dining Out', 400, -100, true],
       ['groceries', 200, 300, false],
     ])
     expect(unbudgeted).toEqual([{ category: 'Software', spent: 60 }])

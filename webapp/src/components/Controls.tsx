@@ -2,8 +2,8 @@ import { addMonths, currentMonth, monthLabel } from '../lib/budget'
 import type { Usage } from '../lib/schema'
 import { ChevronIcon } from './Icons'
 
-export function MonthPicker({ month, onChange }: { month: string; onChange: (m: string) => void }) {
-  const isCurrent = month >= currentMonth()
+export function MonthPicker({ month, onChange, allowFuture = false }: { month: string; onChange: (m: string) => void; allowFuture?: boolean }) {
+  const isCurrent = !allowFuture && month >= currentMonth()
   return (
     <div className="month-picker" role="group" aria-label="Month">
       <button type="button" className="btn btn-ghost icon-btn" onClick={() => onChange(addMonths(month, -1))} aria-label="Previous month">
@@ -60,7 +60,7 @@ export function NumberField({ label, value, onChange, prefix, suffix, step = 'an
           inputMode="decimal"
           step={step}
           min={0}
-          value={Number.isFinite(value) ? value : ''}
+          value={Number.isFinite(value) ? (prefix === '$' ? value.toFixed(2) : value) : ''}
           onChange={(e) => onChange(e.target.value === '' ? 0 : Number(e.target.value))}
         />
         {suffix && <i aria-hidden>{suffix}</i>}

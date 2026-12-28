@@ -8,6 +8,7 @@ export interface HouseholdMember {
   user_id: string
   role: 'owner' | 'member'
   display_name: string | null
+  email: string | null
   joined_at: string | null
   is_you: boolean
 }
@@ -54,6 +55,7 @@ async function call<T>(name: string, body: Record<string, unknown>): Promise<T> 
 }
 
 let cached: Promise<HouseholdStatus> | null = null
+let cachedFor: string | null = null
 
 /**
  * The household from the database, read as the signed-in user (RLS: members see their household, members and its
@@ -92,30 +94,45 @@ async function loadStatus(): Promise<HouseholdStatus> {
     }))
   }
   const p = (profile.data ?? {}) as Record<string, string | null>
+  const selfName = [p.first_name, p.last_name].filter(Boolean).join(' ') || p.display_name || null
+  const selfEmail = auth.user?.email ?? p.email ?? null
   return {
     household_id: mine?.household_id ?? '',
     role,
-    members: (mine ? rows : []).map((m) => ({ user_id: m.user_id, role: m.role, display_name: m.display_name || null, joined_at: m.joined_at, is_you: m.user_id === me })),
+    members: (mine ? rows : []).map((m) => ({
+      user_id: m.user_id,
+      role: m.role,
+      display_name: m.user_id === me ? (selfName || m.display_name || null) : (m.display_name || null),
+      email: m.user_id === me ? selfEmail : null,
+      joined_at: m.joined_at,
+      is_you: m.user_id === me,
+    })),
     invites,
     can_invite: role === 'owner',
     email_enabled: true,
     profile: {
       first_name: p.first_name ?? '', last_name: p.last_name ?? '', display_name: p.display_name ?? '', phone: p.phone ?? '',
-      email: p.email ?? auth.user?.email ?? '', needs_name: !(p.first_name || p.display_name),
+      email: selfEmail ?? '', needs_name: !(p.first_name || p.display_name),
     },
   }
 }
 
 export function householdStatus(force = false): Promise<HouseholdStatus> {
-  if (!cached || force) {
+  const start = async () => {
+    const { data: auth } = await supabase.auth.getUser()
+    const me = auth.user?.id ?? null
+    if (!force && cached && cachedFor === me) return cached
+    cachedFor = me
     cached = loadStatus()
-    cached.catch(() => (cached = null))
+    cached.catch(() => { cached = null; cachedFor = null })
+    return cached
   }
-  return cached
+  return start()
 }
 
 export function resetHousehold() {
   cached = null
+  cachedFor = null
 }
 
 export const RELATIONSHIPS = [

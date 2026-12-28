@@ -5,7 +5,7 @@ import { Spinner } from '../components/Spinner'
 import { TransactionRow } from '../components/TransactionRow'
 import { useData } from '../lib/DataProvider'
 import { EMPTY_FILTER, categoryOptions, filterTransactions, type TransactionFilter } from '../lib/finance'
-import { displayName, money, shortDate } from '../lib/format'
+import { displayName, money, shortDateYear } from '../lib/format'
 import type { Account, Transaction } from '../lib/schema'
 import { EditTransaction } from './EditTransaction'
 
@@ -141,7 +141,7 @@ export function Transactions() {
         ) : (
           days.map(([day, list]) => (
             <div key={day}>
-              <div className="day">{shortDate(day)}</div>
+              <div className="day">{shortDateYear(day)}</div>
               <ul className="list">
                 {list.map((t) => (
                   <li key={t.id}>

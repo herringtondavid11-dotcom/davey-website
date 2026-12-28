@@ -1,3 +1,4 @@
+import { canonicalCategory, sameCategory } from './categories'
 import type { Budget } from './tables'
 import type { Transaction, Usage } from './schema'
 
@@ -42,7 +43,7 @@ export function summarize(list: Transaction[], month: string, usage: Usage | '' 
     else {
       const spent = -t.amount
       spending += spent
-      const c = t.category ?? 'Uncategorized'
+      const c = canonicalCategory(t.category)
       byCategory.set(c, (byCategory.get(c) ?? 0) + spent)
     }
   }
@@ -63,9 +64,9 @@ export interface BudgetRow {
 export function budgetRows(budgets: Budget[], byCategory: Map<string, number>): { rows: BudgetRow[]; unbudgeted: { category: string; spent: number }[] } {
   const seen = new Set<string>()
   const rows = budgets.map((b) => {
-    seen.add(b.category.toLowerCase())
-    const spent = byCategory.get(b.category) ?? [...byCategory].find(([c]) => c.toLowerCase() === b.category.toLowerCase())?.[1] ?? 0
-    return { category: b.category, budget: b, limit: b.amount, spent, remaining: b.amount - spent, used: b.amount > 0 ? spent / b.amount : spent > 0 ? 1 : 0, over: spent > b.amount }
+    seen.add(canonicalCategory(b.category).toLowerCase())
+    const spent = byCategory.get(canonicalCategory(b.category)) ?? [...byCategory].find(([c]) => sameCategory(c, b.category))?.[1] ?? 0
+    return { category: /^dining(\s+out)?$/i.test(b.category) ? 'Dining Out' : b.category, budget: b, limit: b.amount, spent, remaining: b.amount - spent, used: b.amount > 0 ? spent / b.amount : spent > 0 ? 1 : 0, over: spent > b.amount }
   })
   rows.sort((a, b) => Number(b.over) - Number(a.over) || b.used - a.used)
   const unbudgeted = [...byCategory]
@@ -73,6 +74,14 @@ export function budgetRows(budgets: Budget[], byCategory: Map<string, number>): 
     .map(([category, spent]) => ({ category, spent }))
     .sort((a, b) => b.spent - a.spent)
   return { rows, unbudgeted }
+}
+
+/** Categories that can take a budget even when this month has no spending yet. */
+export function setupCategories(history: Transaction[], budgets: Budget[]): string[] {
+  const names = new Set<string>()
+  for (const b of budgets) names.add(canonicalCategory(b.category))
+  for (const t of history) if (t.amount < 0 && !isTransfer(t)) names.add(canonicalCategory(t.category))
+  return [...names].sort((a, b) => a.localeCompare(b))
 }
 
 export interface CashFlowMonth {
