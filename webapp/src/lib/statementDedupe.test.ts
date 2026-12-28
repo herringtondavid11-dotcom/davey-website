@@ -42,15 +42,19 @@ describe('statement dedupe', () => {
     expect(dedupeCounts(again)).toEqual({ neu: 0, duplicate: 2, possible: 0 })
   })
 
-  it('marks a close but unclear match as possible, not a silent skip of a new merchant', () => {
+  it('drops a similar payee as a duplicate and leaves only a weak overlap for review', () => {
     const rows = classifyImport('acc-1', [
       tx({ date: '2026-12-27', amountCents: -8420, description: 'Foods Market Weekly' }),
       tx({ date: '2026-12-10', amountCents: -1999, description: 'Brand New Store' }),
       tx({ date: '2026-12-26', amountCents: -8420, description: 'Unrelated Cafe' }),
     ], existing)
-    expect(rows[0].status).toBe('possible')
+    expect(rows[0].status).toBe('duplicate')
     expect(rows[1].status).toBe('new')
     expect(rows[2].status).toBe('new')
+    const weak = classifyImport('acc-1', [
+      tx({ date: '2026-12-26', amountCents: -8420, description: 'Market Deli' }),
+    ], existing)
+    expect(weak[0].status).toBe('possible')
   })
 
   it('treats a Plaid or prior-import hit as a silent duplicate', () => {

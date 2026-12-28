@@ -5,8 +5,9 @@
 // so the screens don't change. Payload format: the app's `HouseholdSyncCodec.swift` (amounts in minor units, Davey's
 // sign: negative = money out; dates ISO 8601 UTC).
 import { idKey } from './ids'
+import { inferDisplayCategory, type CategoryHistoryTx } from './inferCategory'
 import { supabase } from './supabase'
-import { dayInZone } from './timezone'
+import { calendarDay, dayInZone } from './timezone'
 
 type Row = Record<string, unknown>
 
@@ -67,6 +68,11 @@ export function localDay(iso: unknown): string | undefined {
   return dayInZone(iso) ?? iso.slice(0, 10)
 }
 
+/** A stored transaction timestamp as its intended calendar day, without zone conversion. */
+export function transactionDay(iso: unknown): string | undefined {
+  return calendarDay(iso)
+}
+
 /** Davey's account type → the Plaid-style type the web screens group by. */
 export function webAccountType(daveyType: unknown): string {
   switch (daveyType) {
@@ -116,6 +122,16 @@ export function toRows(input: {
     for (const r of list) records.set(`${r.entity}:${r.id}`, r)
   }
   const categoryName = new Map(input.categories.map((c) => [idKey(c.id), text(c.payload.name) ?? 'Uncategorized']))
+  const categoryNames = new Set([...categoryName.values()].filter((n) => n && n !== 'Uncategorized'))
+  const categoryHistory: CategoryHistoryTx[] = input.transactions.flatMap((t) => {
+    const category = categoryName.get(idKey(t.payload.categoryID))
+    if (!category || category === 'Uncategorized') return []
+    return [{
+      payee: text(t.payload.payee) ?? '',
+      amountCents: typeof t.payload.amount === 'number' ? t.payload.amount : 0,
+      category,
+    }]
+  })
   const connection = new Map(input.connections.map((c) => [idKey(c.id), c.payload]))
   const accountPayload = new Map(input.accounts.map((a) => [idKey(a.id), a.payload]))
   const accountById = new Map(input.accounts.map((a) => [idKey(a.id), a]))
@@ -201,11 +217,12 @@ export function toRows(input: {
           id: t.id,
           // The screens join transactions to accounts by the account's Plaid ID when it has one, else its own ID.
           account_id: text(account?.externalID) ?? record?.id ?? text(p.accountID),
-          date: localDay(p.date) ?? '',
+          date: transactionDay(p.date) ?? '',
           merchant_name: text(p.payee) ?? 'Transaction',
           // Plaid sign for schema.ts (AMOUNT_POSITIVE_IS_OUTFLOW): Davey stores money out as negative.
           amount: -minor(p.amount),
-          category: categoryName.get(idKey(p.categoryID)),
+          category: categoryName.get(idKey(p.categoryID))
+            ?? inferDisplayCategory(text(p.payee) ?? '', typeof p.amount === 'number' ? p.amount : 0, categoryHistory, categoryNames),
           notes: text(p.note),
           is_business: account?.isBusiness === true,
           pending: p.isPending === true,

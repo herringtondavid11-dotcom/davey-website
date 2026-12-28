@@ -4,7 +4,7 @@ import { changePercent, shortDateYear, syncStamp } from './format'
 import { axisDayLabel, spansOverYear } from './chartAxis'
 import { scheduleYearLabel, yearlySchedule } from './debt'
 import { defaultTaxExempt } from './taxExempt'
-import { isStaleConnection, staleSyncMessage } from './staleSync'
+import { isStaleConnection, rememberRefreshCheck, resetRefreshChecks, staleQuietNote, staleSyncMessage } from './staleSync'
 import { groupGoalCents, goalRow } from './accountGoals'
 import { groupHoldingsByTicker } from './investments'
 import type { Account } from './schema'
@@ -57,6 +57,20 @@ describe('accuracy and UX helpers', () => {
     expect(isStaleConnection(stale, Date.parse('2026-12-26'))).toBe(true)
     expect(isStaleConnection(fresh)).toBe(false)
     expect(staleSyncMessage([login])).toMatch(/Marcus/)
+  })
+
+  it('does not warn when a healthy bank last refreshed as stale with no error', () => {
+    resetRefreshChecks()
+    const varo: BankConnection = { id: 'varo', itemId: 'item-varo', institution: 'Varo Bank', health: 'ok', lastSynced: '2026-11-01T23:38:13.813Z' }
+    expect(isStaleConnection(varo, Date.parse('2026-12-28'))).toBe(true)
+    rememberRefreshCheck('item-varo', 'stale', '2026-12-28T03:00:00.000Z')
+    expect(isStaleConnection(varo, Date.parse('2026-12-28T04:00:00.000Z'))).toBe(false)
+    expect(staleSyncMessage([varo], Date.parse('2026-12-28T04:00:00.000Z'))).toBeNull()
+    expect(staleQuietNote([varo], Date.parse('2026-12-28T04:00:00.000Z'))).toMatch(/Varo/)
+    const login: BankConnection = { id: '3', itemId: 'item-marcus', institution: 'Marcus', health: 'needs_reauth', lastSynced: new Date().toISOString() }
+    rememberRefreshCheck('item-marcus', 'stale', '2026-12-28T03:00:00.000Z')
+    expect(isStaleConnection(login, Date.parse('2026-12-28T04:00:00.000Z'))).toBe(true)
+    resetRefreshChecks()
   })
 
   it('shows a debt group goal as the target owed, not the leftover delta', () => {

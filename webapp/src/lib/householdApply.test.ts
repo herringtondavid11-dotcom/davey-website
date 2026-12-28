@@ -31,5 +31,6 @@ describe('applySync', () => {
       modified: [], removed: [], plaidAccounts: [], nextCursor: 'c2', categoryIdByName: new Map(), newId: () => 'new-1',
     })
     expect(changes.find((c) => c.id === 'new-1')?.payload).toMatchObject({ externalID: 'p-2', accountID: 'acc-1' })
+    expect(changes.find((c) => c.id === 'new-1')?.payload.date).toBe('2026-10-09T12:00:00.000Z')
   })
 })

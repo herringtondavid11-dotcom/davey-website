@@ -8,6 +8,7 @@ import { supabase } from './supabase'
 import { daveyAccountType, defaultCategoryName, isLiability, plaidDay, type AppAccount, type AppTransaction, type SyncPage } from './importBank'
 import { idKey, sameId } from './ids'
 import { fetchRecordsById, pushRecords, reloadDaveyData, type DaveyData, type HouseholdRecord } from './serverData'
+import { rememberRefreshCheck } from './staleSync'
 import { repairOnce } from './repairAccounts'
 
 type Row = Record<string, unknown>
@@ -389,7 +390,21 @@ async function applyReport(report: ServerRefresh, data: DaveyData): Promise<numb
     await push(found.bank.household_id, [{ entity: 'bankConnection', id: found.bank.id, payload: { ...found.bank.payload, status: 'needsReauth' } }]).catch(() => undefined)
   }
   rememberRetries(report.results)
+  rememberRefreshOutcomes(report.results)
   return changes
+}
+
+/** A stale answer with no login or error still means we reached the bank. */
+export function rememberRefreshOutcomes(results: ServerAccountResult[]): void {
+  const byItem = new Map<string, ServerAccountResult[]>()
+  for (const r of results) byItem.set(r.item_id, [...(byItem.get(r.item_id) ?? []), r])
+  for (const [itemId, rows] of byItem) {
+    if (rows.some((r) => r.status === 'needs_reconnect')) rememberRefreshCheck(itemId, 'needsReconnect')
+    else if (rows.some((r) => r.status === 'institution_down')) rememberRefreshCheck(itemId, 'institutionDown')
+    else if (rows.some((r) => r.status === 'failed' || (r.status !== 'updated' && r.status !== 'stale'))) rememberRefreshCheck(itemId, 'failed')
+    else if (rows.some((r) => r.status === 'updated')) rememberRefreshCheck(itemId, 'updated')
+    else if (rows.some((r) => r.status === 'stale')) rememberRefreshCheck(itemId, 'stale')
+  }
 }
 
 /** After a reconnect (update mode): refresh that item and share the changes. Returns null without a record. */

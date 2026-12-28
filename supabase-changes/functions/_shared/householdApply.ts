@@ -44,9 +44,9 @@ const text = (v: unknown) => (typeof v === 'string' && v !== '' ? v : undefined)
 const cents = (v: unknown) => (typeof v === 'number' && Number.isFinite(v) ? v : 0)
 const liability = (type: unknown) => type === 'creditCard' || type === 'loan' || type === 'otherLiability'
 
-/** Plaid's calendar day stored as UTC midnight, matching a UTC writer. */
+/** Plaid's calendar day stored at noon UTC so every writer agrees on the date. */
 export function plaidDay(day: string): string {
-  return `${day.slice(0, 10)}T00:00:00.000Z`
+  return `${day.slice(0, 10)}T12:00:00.000Z`
 }
 
 const BY_DETAILED: Record<string, string> = {

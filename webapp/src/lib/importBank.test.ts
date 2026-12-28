@@ -74,13 +74,12 @@ describe('web bank import (mirrors PlaidImporter.swift)', () => {
     expect(tx.find((t) => t.name === 'Grocer')?.amount).toBe(-50)
   })
 
-  it('type and category mapping, local-midnight days', () => {
+  it('type and category mapping, noon-UTC calendar days', () => {
     expect(daveyAccountType('depository', 'money market')).toBe('savings')
     expect(daveyAccountType('brokerage', null)).toBe('investment')
     expect(daveyAccountType('loan', 'mortgage')).toBe('loan')
     expect(defaultCategoryName('FOOD_AND_DRINK', 'FOOD_AND_DRINK_COFFEE')).toBe('Dining Out')
     expect(defaultCategoryName('TRAVEL', null)).toBeUndefined()
-    const d = new Date(plaidDay('2026-10-20'))
-    expect([d.getFullYear(), d.getMonth(), d.getDate(), d.getHours()]).toEqual([2026, 9, 20, 0])
+    expect(plaidDay('2026-10-20')).toBe('2026-10-20T12:00:00.000Z')
   })
 })

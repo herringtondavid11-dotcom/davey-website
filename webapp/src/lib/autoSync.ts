@@ -4,15 +4,25 @@
 import { itemStatuses } from './plaid'
 import { refreshBank } from './refreshBank'
 import { reloadDaveyData, type DaveyData } from './serverData'
+import { lastRefreshCheck, STALE_SYNC_DAYS, daysSince } from './staleSync'
 
 const LOGIN = /login|expir|disconnect|revoked/
 
 let ran: Promise<boolean> | null = null
 
 /** Item IDs the server says have updates waiting, skipping banks that need a sign-in. */
-export function itemsNeedingSync(items: { item_id: string; needs_sync?: boolean; status?: string }[]): string[] {
+export function itemsNeedingSync(items: { item_id: string; needs_sync?: boolean; status?: string }[], now = Date.now()): string[] {
   return items
     .filter((item) => item.needs_sync && !LOGIN.test((item.status ?? 'ok').toLowerCase()))
+    .filter((item) => {
+      const check = lastRefreshCheck(item.item_id)
+      // A stale refresh with no error leaves needs_sync set until Plaid sends more. Don't hammer it every open.
+      if (check?.outcome === 'stale') {
+        const age = daysSince(check.at, now)
+        if (age !== undefined && age < STALE_SYNC_DAYS) return false
+      }
+      return true
+    })
     .map((item) => item.item_id)
 }
 

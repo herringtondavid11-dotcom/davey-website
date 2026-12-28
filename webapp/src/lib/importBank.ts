@@ -91,10 +91,9 @@ export function daveyAccountType(type: string, subtype?: string | null): string 
 
 export const isLiability = (daveyType: string) => daveyType === 'creditCard' || daveyType === 'loan' || daveyType === 'otherLiability'
 
-/** Plaid's calendar day (yyyy-mm-dd) as local midnight, the way PlaidImporter.date(from:) stores it. */
+/** Plaid's calendar day (yyyy-mm-dd) stored at noon UTC so every writer agrees on the date. */
 export function plaidDay(day: string): string {
-  const [y, m, d] = day.split('-').map(Number)
-  return new Date(y, (m ?? 1) - 1, d ?? 1).toISOString()
+  return `${day.slice(0, 10)}T12:00:00.000Z`
 }
 
 export interface ImportRecord {
