@@ -20,7 +20,7 @@ import { useData } from '../lib/DataProvider'
 import { refreshData, setAccountCategory, setAccountHidden, updateAccountGoal, updateAccountNickname, updateAccountUsage } from '../lib/data'
 import { isLiability } from '../lib/finance'
 import { moneyProblem, parseMoney } from '../lib/parseMoney'
-import { displayName, maskLabel, money, percentText, shortDateTime, typeLabel } from '../lib/format'
+import { displayName, maskLabel, money, percentText, shortDateTime, shortTime, typeLabel } from '../lib/format'
 import type { Account, Usage } from '../lib/schema'
 import { refreshAllBanks, relinkOrphansOnce, retryDueInstitutions, shortRefreshLabel, type RefreshResult } from '../lib/refreshBank'
 import { createManualAccount, reloadDaveyData } from '../lib/serverData'
@@ -405,7 +405,7 @@ export function Accounts() {
       {!refreshing && refreshed && (
         <section className="card refresh-results" aria-labelledby="refresh-title">
           <div className="card-head">
-            <h2 id="refresh-title">Refreshed {new Date(refreshed.at).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' })}</h2>
+            <h2 id="refresh-title">Refreshed {shortTime(refreshed.at)}</h2>
             <button type="button" className="link-btn small" onClick={() => setRefreshed(null)}>Done</button>
           </div>
           <ul className="list">

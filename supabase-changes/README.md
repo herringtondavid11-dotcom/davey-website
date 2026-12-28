@@ -1,5 +1,19 @@
 # Server changes for Davey on the web
 
+## Bank transactions sync (2026-12-27) — owner applies, one step at a time
+
+The web app changes in this PR take effect when the site is deployed. The steps below are separate, and none of them were run against the live project.
+
+1. Deploy `plaid-webhook` from `functions/plaid-webhook` with `verify_jwt` left **false**. It still verifies Plaid's signature, then runs `/transactions/sync` for that Item and writes the household records. Matching is by Plaid transaction ID, so a repeat webhook does not add a second copy. Keep the existing webhook URL.
+2. Deploy `transactions-daily` from `functions/transactions-daily` with `verify_jwt` **false**. It checks the same `INVESTMENTS_CRON_SECRET` / `X-Cron-Secret` that `investments-daily` already uses. Do not create or rotate a secret.
+3. Apply `migrations/20261227_apply_refresh_balances.sql` so Refresh all counts transactions whose account ID the iPhone stored in uppercase.
+4. Apply `migrations/20261227_transactions_daily_cron.sql` to schedule the daily job at 09:20 UTC.
+
+Until steps 1–2 and 4 are done, opening the web app still syncs Items whose `needs_sync` flag is set.
+
+Shellpoint and Marcus still need a reconnect; this change does not do that.
+
+
 > **Updated 2026-10-22:** the real backend is davey-ios `release-candidate`. Deployed already (Mac session):
 > `platform: 'web'` in `plaid-link-token`, web CORS on `plaid-link-token` / `plaid-exchange` / `plaid-sync`, and
 > `ask-ai` web mode. The web reads the app's data from `household_records` and `household_members` /

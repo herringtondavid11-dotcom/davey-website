@@ -62,6 +62,7 @@ test('Profile: nav item below Household opens the Profile page (name, email, pho
   await page.setViewportSize({ width: 1280, height: 900 })
   await mockBackend(page, { signedIn: true })
   await page.goto('/app/')
+  await expect(page.locator('.sidebar').getByRole('link', { name: 'Profile' })).toBeVisible()
   const links = page.locator('.sidebar').getByRole('link')
   const names = await links.allInnerTexts()
   expect(names.indexOf('Profile')).toBe(names.indexOf('Household') + 1)

@@ -43,6 +43,13 @@ export function DataProvider({ children }: { children: ReactNode }) {
         setAccounts(a2)
         setTransactions(t2)
       }
+      // Plaid's webhook only sets needs_sync. Pull those banks now so new transactions show without Refresh all.
+      if (await (await import('./autoSync')).syncFlaggedOnce(reloadDaveyData)) {
+        const [a3, t3] = await Promise.all([fetchAccounts(), fetchTransactions(0)])
+        setAccounts(a3)
+        setTransactions(t3)
+        setHasMore(t3.length === TRANSACTION_PAGE)
+      }
     } catch (e) {
       // Keep whatever is already on screen. An empty list would look like a brand-new account.
       setError(loadErrorMessage(e))

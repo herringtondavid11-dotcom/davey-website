@@ -44,6 +44,12 @@ describe('reconnect (update mode): the same Item, from its cursor', () => {
     expect(byId.get('acc-card')?.payload.startingBalance).toBe(-30_000)
   })
 
+  it('counts transactions whose account ID was stored in uppercase', () => {
+    const upper = rec('transaction', 'tx-upper', { ...oldTx.payload, accountID: 'ACC-CHECKING' })
+    const changes = refreshRecords({ bank, accounts: [checking], transactions: [upper], pages: [{ ...page, added: [], modified: [], accounts: [acct('plaid-chk-old', '1234', 'depository', 'checking', 250_000)] }], categoryIdByName: new Map() })
+    expect(changes.find((c) => c.id === 'acc-checking')?.payload.startingBalance).toBe(250_000 - (-4_250))
+  })
+
   it('never saves an empty cursor (history not ready yet)', () => {
     const empty = refreshRecords({ bank, accounts: [checking], transactions: [], pages: [{ ...page, added: [], modified: [], next_cursor: '' as unknown as string }], categoryIdByName: new Map() })
     expect(empty[0].payload.cursor).toBe('cursor-1')

@@ -1,4 +1,5 @@
 import type { Account } from './schema'
+import { readTimeZone } from './timezone'
 
 const formatters = new Map<string, Intl.NumberFormat>()
 export function money(value: number, currency = 'USD', opts: { sign?: boolean } = {}): string {
@@ -43,10 +44,29 @@ export function typeLabel(type: string): string {
   return labels[type] ?? type.charAt(0).toUpperCase() + type.slice(1)
 }
 
-export function shortDateTime(iso: string): string {
+const dateTimeFormatters = new Map<string, Intl.DateTimeFormat>()
+const timeFormatters = new Map<string, Intl.DateTimeFormat>()
+
+function zoned(map: Map<string, Intl.DateTimeFormat>, timeZone: string, options: Intl.DateTimeFormatOptions): Intl.DateTimeFormat {
+  const key = timeZone
+  let formatter = map.get(key)
+  if (!formatter) {
+    formatter = new Intl.DateTimeFormat('en-US', { ...options, timeZone })
+    map.set(key, formatter)
+  }
+  return formatter
+}
+
+export function shortDateTime(iso: string, timeZone = readTimeZone()): string {
   const d = new Date(iso)
   if (isNaN(d.getTime())) return iso
-  return d.toLocaleString('en-US', { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })
+  return zoned(dateTimeFormatters, timeZone, { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }).format(d)
+}
+
+export function shortTime(iso: string, timeZone = readTimeZone()): string {
+  const d = new Date(iso)
+  if (isNaN(d.getTime())) return iso
+  return zoned(timeFormatters, timeZone, { hour: 'numeric', minute: '2-digit' }).format(d)
 }
 
 export function percentText(v: number, digits = 0): string {

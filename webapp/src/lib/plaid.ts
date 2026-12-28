@@ -433,6 +433,7 @@ export async function syncItem(itemId?: string): Promise<void> {
 export interface ItemStatus {
   item_id: string
   status: string
+  needs_sync?: boolean
   investments_status: string | null
   institution_name: string | null
 }

@@ -10,7 +10,10 @@ import { householdStatus, updateProfile } from '../lib/household'
 import { supabase } from '../lib/supabase'
 import { normalizeItem } from '../lib/tables'
 import { applyTheme, readTheme, type ThemePref } from '../lib/theme'
+import { TIME_ZONES, readTimeZone, writeTimeZone } from '../lib/timezone'
 import { useConnectionCheck } from '../lib/useConnectionCheck'
+import { useData } from '../lib/DataProvider'
+import { reloadDaveyData } from '../lib/serverData'
 import { useTable } from '../lib/useTable'
 
 export function Profile() {
@@ -126,6 +129,8 @@ function LoginActivity() {
 export function Settings() {
   const { signOut } = useAuth()
   const [theme, setTheme] = useState<ThemePref>(readTheme)
+  const [timeZone, setTimeZone] = useState(readTimeZone)
+  const { reload } = useData()
   const items = useTable('items')
   const loaded = useMemo(() => (items.result?.rows ?? []).map(normalizeItem), [items.result])
   const check = useConnectionCheck(loaded, items.reload)
@@ -179,6 +184,14 @@ export function Settings() {
         <div className="settings-row">
           <div><strong>Install as an app</strong><p className="muted small">Opens in its own window, from your Dock or home screen.</p></div>
           <InstallApp />
+        </div>
+        <div className="settings-row">
+          <label className="field" htmlFor="time-zone">
+            <span>Time zone</span>
+            <select id="time-zone" className="input" value={timeZone} onChange={(e) => { writeTimeZone(e.target.value); setTimeZone(e.target.value); void reloadDaveyData().then(() => reload()) }}>
+              {TIME_ZONES.map((z) => <option key={z} value={z}>{z.replace('_', ' ')}</option>)}
+            </select>
+          </label>
         </div>
         <div className="settings-row">
           <span id="theme-label">Theme</span>
