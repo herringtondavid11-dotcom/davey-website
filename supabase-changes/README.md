@@ -1,5 +1,14 @@
 # Server changes for Davey on the web
 
+## Transaction calendar days (2026-12-28) — owner deploys functions
+
+New bank writes store each transaction date at noon UTC of that calendar day. Existing rows are not rewritten. The web reads every stored midnight-ish stamp as its UTC date.
+
+1. Deploy `plaid-webhook` from `functions/plaid-webhook` with `verify_jwt` left **false**. Include `functions/_shared/householdApply.ts`.
+2. Deploy `transactions-daily` from `functions/transactions-daily` with `verify_jwt` left **false**. Include the same shared apply helper.
+
+No migration. Do not apply anything from this note. `verify_jwt` is unchanged.
+
 ## Manual credit limits (2026-12-28) — owner applies
 
 Credit cards can store a limit the bank did not report.

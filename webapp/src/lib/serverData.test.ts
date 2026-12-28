@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { localDay, toRows, webAccountType, type HouseholdRecord } from './serverData'
+import { localDay, toRows, transactionDay, webAccountType, type HouseholdRecord } from './serverData'
 import { netWorth } from './finance'
 import { normalizeAccount, normalizeTransaction } from './schema'
 
@@ -124,4 +124,44 @@ describe('household records → web rows', () => {
     expect(localDay('2026-10-19T06:30:00Z')).toBe('2026-10-18')
     expect(localDay(undefined)).toBeUndefined()
   })
+
+  it('keeps stored midnight-ish transaction stamps on their UTC calendar day', () => {
+    const stamps = [
+      '2026-12-01T00:00:00.000Z',
+      '2026-12-01T06:00:00.000Z',
+      '2026-12-01T07:00:00.000Z',
+      '2026-12-01T08:00:00.000Z',
+      '2026-12-01T12:00:00.000Z',
+    ]
+    for (const date of stamps) expect(transactionDay(date)).toBe('2026-12-01')
+    const rows = toRows({
+      ...input,
+      transactions: stamps.map((date, i) => rec('transaction', `t-day-${i}`, {
+        accountID: 'a-check', amount: -100 - i, payee: `Cafe ${i}`, date,
+      })),
+    })
+    expect(rows.transactions.map((t) => t.date)).toEqual(stamps.map(() => '2026-12-01'))
+  })
+
+  it('infers a display category for uncategorized rent deposits and matching history', () => {
+    const rows = toRows({
+      ...input,
+      categories: [
+        ...input.categories,
+        rec('category', 'cat-shop', { name: 'Shopping', kind: 'expense' }),
+      ],
+      transactions: [
+        rec('transaction', 't-rent', { accountID: 'a-check', amount: 280_000, payee: 'MOVE SALES INC Rent-cr', date: '2026-12-01T06:00:00Z' }),
+        rec('transaction', 't-amz-old', { accountID: 'a-check', amount: -5841, payee: 'Amazon', date: '2026-11-02T07:00:00Z', categoryID: 'cat-shop' }),
+        rec('transaction', 't-amz-new', { accountID: 'a-check', amount: -5841, payee: 'Amazon', date: '2026-12-02T08:00:00Z' }),
+        rec('transaction', 't-kept', { accountID: 'a-check', amount: -4250, payee: 'Grocer', date: '2026-10-19T07:00:00Z', categoryID: 'cat-food' }),
+      ],
+    })
+    const byId = new Map(rows.transactions.map((t) => [t.id, t]))
+    expect(byId.get('t-rent')?.category).toBe('Rental Income')
+    expect(byId.get('t-amz-new')?.category).toBe('Shopping')
+    expect(byId.get('t-kept')?.category).toBe('Groceries')
+    expect(byId.get('t-rent')?.date).toBe('2026-12-01')
+  })
 })
+

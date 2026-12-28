@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { planImport } from './statementImport'
+import { planImport, shouldAdjustStartingBalance } from './statementImport'
 import { parseStatementFile } from './statementParse'
 import type { DaveyData, HouseholdRecord } from './serverData'
 import { readFileSync } from 'node:fs'
@@ -33,5 +33,10 @@ describe('import plan', () => {
     expect(plan.files[0].rows.filter((r) => r.status === 'duplicate').length).toBeGreaterThanOrEqual(2)
     expect(plan.review.every((r) => r.kind !== 'duplicate' || r.tx?.status === 'possible')).toBe(true)
     expect(plan.review.some((r) => /Whole Foods|PAYROLL/i.test(r.label))).toBe(false)
+  })
+
+  it('does not move a manual account starting balance when a review row is imported', () => {
+    expect(shouldAdjustStartingBalance({ source: 'manual', startingBalance: 50_000 })).toBe(false)
+    expect(shouldAdjustStartingBalance({ source: 'plaid', bankConnectionID: 'bank-1', startingBalance: 50_000 })).toBe(true)
   })
 })

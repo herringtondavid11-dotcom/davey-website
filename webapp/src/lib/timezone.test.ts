@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { DEFAULT_TIME_ZONE, dayInZone, isTimeZone } from './timezone'
+import { DEFAULT_TIME_ZONE, calendarDay, dayInZone, isTimeZone, storeCalendarDay } from './timezone'
 import { shortDateTime } from './format'
 
 describe('display time zone', () => {
@@ -15,5 +15,21 @@ describe('display time zone', () => {
     expect(shortDateTime('2026-12-27T06:30:00Z')).toMatch(/11:30/)
     expect(dayInZone('2026-12-27T06:30:00Z', 'America/Phoenix')).toBe('2026-12-26')
     expect(dayInZone('2026-12-27T07:00:00Z', 'America/Phoenix')).toBe('2026-12-27')
+  })
+
+  it('reads transaction timestamps as calendar days, including month boundaries', () => {
+    const stamps = [
+      '2026-12-01T00:00:00.000Z',
+      '2026-12-01T06:00:00.000Z',
+      '2026-12-01T07:00:00.000Z',
+      '2026-12-01T08:00:00.000Z',
+      '2026-12-01T12:00:00.000Z',
+    ]
+    for (const stamp of stamps) expect(calendarDay(stamp)).toBe('2026-12-01')
+    expect(dayInZone('2026-12-01T00:00:00.000Z', 'America/Phoenix')).toBe('2026-11-30')
+    expect(dayInZone('2026-12-01T06:00:00.000Z', 'America/Phoenix')).toBe('2026-11-30')
+    expect(calendarDay('2026-01-01T06:00:00.000Z')).toBe('2026-01-01')
+    expect(storeCalendarDay('2026-12-01')).toBe('2026-12-01T12:00:00.000Z')
+    expect(calendarDay(undefined)).toBeUndefined()
   })
 })

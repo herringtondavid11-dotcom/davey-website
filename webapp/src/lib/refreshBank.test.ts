@@ -138,6 +138,17 @@ describe('Refresh all includes every account and tells the truth about stale bal
     expect(shown[0].message).toContain('Oct 26, 2026')
   })
 
+  it('records a stale refresh with no error as a successful check', async () => {
+    const { rememberRefreshOutcomes } = await import('./refreshBank')
+    const { lastRefreshCheck, resetRefreshChecks } = await import('./staleSync')
+    resetRefreshChecks()
+    rememberRefreshOutcomes([
+      { item_id: 'item-varo', status: 'stale', message: "Stale – bank hasn't sent new data." },
+    ])
+    expect(lastRefreshCheck('item-varo')?.outcome).toBe('stale')
+    resetRefreshChecks()
+  })
+
   it('does not move Last synced when the bank sent nothing new, and still keeps the new cursor', () => {
     const bank = rec('bankConnection', 'bank-marcus', { itemID: 'item-marcus', institutionName: 'Marcus by Goldman Sachs', cursor: 'old', status: 'ok', lastSyncedAt: '2026-10-26T05:02:06.847Z' })
     const account = rec('account', 'acc-1', { name: 'Lawyer Fund', type: 'savings', mask: '5552', externalID: 'acct-1', bankConnectionID: 'bank-marcus', startingBalance: 50_457 })

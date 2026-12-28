@@ -74,9 +74,9 @@ function bankIds(tx: ExistingTx): string[] {
 
 /**
  * Match incoming rows to existing history. Bank ID wins. Else same amount and
- * close date with the same or contained payee is a duplicate. Weaker matches
- * are possible duplicates for the user to decide. Existing rows are claimed
- * 1:1 so two identical same-day purchases stay two rows.
+ * close date with a similar payee is a duplicate and is dropped. Only a weak
+ * payee overlap stays in review. Existing rows are claimed 1:1 so two identical
+ * same-day purchases stay two rows.
  */
 export function classifyImport(accountId: string, incoming: ParsedTx[], existing: ExistingTx[]): DedupeRow[] {
   const pool = existing.filter((t) => idKey(t.accountId) === idKey(accountId))
@@ -101,9 +101,17 @@ export function classifyImport(accountId: string, incoming: ParsedTx[], existing
       claimed.add(exact.t.id)
       return { tx, status: 'duplicate' as const, matchId: exact.t.id, reason: 'Same amount, date and payee' }
     }
+    const similar = sameAmount
+      .map((t) => ({ t, days: daysBetween(t.date, tx.date), score: payeeScore(t.payee, tx.description) }))
+      .filter((x) => x.days <= 5 && x.score >= 0.4)
+      .sort((a, b) => a.days - b.days || b.score - a.score)[0]
+    if (similar) {
+      claimed.add(similar.t.id)
+      return { tx, status: 'duplicate' as const, matchId: similar.t.id, reason: 'Same amount, close date and similar payee' }
+    }
     const possible = sameAmount
       .map((t) => ({ t, days: daysBetween(t.date, tx.date), score: payeeScore(t.payee, tx.description) }))
-      .filter((x) => x.days <= 5 && x.score >= 0.4 && x.score < 0.86)
+      .filter((x) => x.days <= 5 && x.score >= 0.2 && x.score < 0.4)
       .sort((a, b) => a.days - b.days || b.score - a.score)[0]
     if (possible) {
       claimed.add(possible.t.id)

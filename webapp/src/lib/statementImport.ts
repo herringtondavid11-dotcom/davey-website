@@ -7,6 +7,7 @@ import { parseStatementFile, sniffKind, type ColumnMap, type ParsedStatement } f
 import { extractPdfText } from './statementPdf'
 import { storeStatementFile } from './statementFiles'
 import { accountLabel, matchTransfers, type TransferAccount, type TransferTx } from './transferMatch'
+import { calendarDay } from './timezone'
 import { fetchRecords, loadDaveyData, pushRecords, reloadDaveyData, type DaveyData, type HouseholdRecord } from './serverData'
 
 type Row = Record<string, unknown>
@@ -71,7 +72,7 @@ function existingTx(data: DaveyData): ExistingTx[] {
   return [...data.records.values()].filter((r) => r.entity === 'transaction').map((r) => ({
     id: r.id,
     accountId: String(r.payload.accountID ?? ''),
-    date: String(r.payload.date ?? '').slice(0, 10),
+    date: calendarDay(r.payload.date) ?? String(r.payload.date ?? '').slice(0, 10),
     amountCents: cents(r.payload.amount),
     payee: text(r.payload.payee) ?? '',
     externalID: text(r.payload.externalID),
@@ -156,7 +157,7 @@ function transferTxs(data: DaveyData): TransferTx[] {
   return [...data.records.values()].filter((r) => r.entity === 'transaction').map((r) => ({
     id: r.id,
     accountId: String(r.payload.accountID ?? ''),
-    date: String(r.payload.date ?? '').slice(0, 10),
+    date: calendarDay(r.payload.date) ?? String(r.payload.date ?? '').slice(0, 10),
     amountCents: cents(r.payload.amount),
     payee: text(r.payload.payee) ?? '',
     category: nameOf.get(idKey(r.payload.categoryID)),
@@ -241,7 +242,7 @@ export async function runImport(opts: {
       addedHere++
       addedSum += row.tx.amountCents
     }
-    if (account && addedHere) {
+    if (account && addedHere && shouldAdjustStartingBalance(account.payload)) {
       patches.push({ entity: 'account', id: account.id, before: { ...account.payload } })
       const starting = cents(account.payload.startingBalance) - addedSum
       writes.push({ entity: 'account', id: account.id, payload: { ...account.payload, startingBalance: starting } })
@@ -338,23 +339,38 @@ export async function loadReviewQueue(): Promise<ReviewItem[]> {
   return items
 }
 
+/** Linked accounts keep the bank balance by moving startingBalance. Manual accounts keep the owner's opening balance. */
+export function shouldAdjustStartingBalance(payload: Row): boolean {
+  return payload.source !== 'manual' && !!payload.bankConnectionID
+}
+
 export async function resolveReview(item: ReviewItem, action: 'import' | 'skip'): Promise<void> {
   const data = await loadDaveyData()
   if (action === 'import' && item.kind === 'duplicate' && item.tx && item.file) {
     const accountId = item.accountId
     if (accountId) {
-      const cats = categories(data)
-      const category = categorize(item.tx.tx.description, history(data), cats.names, item.tx.tx.categoryHint)
-      const id = crypto.randomUUID()
-      await pushRecords('transaction', [{
-        id,
-        payload: {
-          amount: item.tx.tx.amountCents, date: plaidDay(item.tx.tx.postedDate ?? item.tx.tx.date), payee: item.tx.tx.description,
-          note: '', source: 'import', externalID: item.tx.tx.bankId ? `stmt:${item.tx.tx.bankId}` : null,
-          isPending: false, isExcludedFromBudget: false, createdAt: new Date().toISOString(), accountID: accountId,
-          categoryID: category ? cats.byName.get(category) ?? null : null, recurringID: null,
-        },
-      }])
+      const again = classifyImport(accountId, [item.tx.tx], existingTx(data))[0]
+      if (again.status !== 'duplicate') {
+        const cats = categories(data)
+        const category = categorize(item.tx.tx.description, history(data), cats.names, item.tx.tx.categoryHint)
+        const id = crypto.randomUUID()
+        await pushRecords('transaction', [{
+          id,
+          payload: {
+            amount: item.tx.tx.amountCents, date: plaidDay(item.tx.tx.postedDate ?? item.tx.tx.date), payee: item.tx.tx.description,
+            note: '', source: 'import', externalID: item.tx.tx.bankId ? `stmt:${item.tx.tx.bankId}` : null,
+            isPending: false, isExcludedFromBudget: false, createdAt: new Date().toISOString(), accountID: accountId,
+            categoryID: category ? cats.byName.get(category) ?? null : null, recurringID: null,
+          },
+        }])
+        const account = data.records.get(`account:${accountId}`)
+        if (account && shouldAdjustStartingBalance(account.payload)) {
+          await pushRecords('account', [{
+            id: account.id,
+            payload: { ...account.payload, startingBalance: cents(account.payload.startingBalance) - item.tx.tx.amountCents },
+          }])
+        }
+      }
     }
   }
   for (const batch of [...data.records.values()].filter((r) => r.entity === 'importBatch')) {
