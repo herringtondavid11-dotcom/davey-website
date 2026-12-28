@@ -1,7 +1,9 @@
 import { currentMonth, summarize } from './budget'
+import { canonicalCategory } from './categories'
 import { netWorth } from './finance'
 import type { Account, Transaction } from './schema'
 import { supabase } from './supabase'
+import { dayInZone } from './timezone'
 
 export interface ChatTurn {
   role: 'user' | 'assistant'
@@ -16,21 +18,44 @@ const VIEW_NAMES: Record<string, string> = {
   '/household': 'household', '/exports': 'exports', '/settings': 'settings', '/help': 'connection_help',
 }
 
+function latestMonthWithActivity(transactions: Transaction[], fallback: string): string {
+  let latest = ''
+  for (const t of transactions) {
+    const key = t.date.slice(0, 7)
+    if (key > latest) latest = key
+  }
+  return latest && latest < fallback ? latest : fallback
+}
+
 /** A small, non-identifying summary of what's on screen. No account numbers, no raw transactions. */
-export function viewContext(path: string, accounts: Account[], transactions: Transaction[]) {
-  const month = currentMonth()
-  const s = summarize(transactions, month)
-  const top = [...s.byCategory].sort((a, b) => b[1] - a[1]).slice(0, 5).map(([category, amount]) => ({ category, amount: Math.round(amount) }))
+export function viewContext(path: string, accounts: Account[], transactions: Transaction[], now = new Date()) {
+  const today = dayInZone(now.toISOString()) ?? currentMonth(now) + '-01'
+  const thisMonth = today.slice(0, 7)
+  const current = summarize(transactions, thisMonth)
+  const month = current.income || current.spending ? thisMonth : latestMonthWithActivity(transactions, thisMonth)
+  const s = month === thisMonth ? current : summarize(transactions, month)
+  const top = [...s.byCategory].sort((a, b) => b[1] - a[1]).slice(0, 8).map(([category, amount]) => ({ category: canonicalCategory(category), amount: Math.round(amount * 100) / 100 }))
   const w = netWorth(accounts)
+  const visible = accounts.filter((a) => !a.hidden)
+  const byType: Record<string, number> = {}
+  for (const a of visible) {
+    const key = a.type || 'other'
+    byType[key] = Math.round(((byType[key] ?? 0) + (a.type === 'credit' || a.type === 'loan' ? -Math.abs(a.balance) : a.balance)) * 100) / 100
+  }
   return {
     platform: 'web',
     view: VIEW_NAMES[path] ?? 'other',
     month,
-    net_worth: Math.round(w.net),
-    month_income: Math.round(s.income),
-    month_spending: Math.round(s.spending),
+    as_of: today,
+    net_worth: Math.round(w.net * 100) / 100,
+    assets: Math.round(w.assets * 100) / 100,
+    debts: Math.round(w.liabilities * 100) / 100,
+    month_income: Math.round(s.income * 100) / 100,
+    month_spending: Math.round(s.spending * 100) / 100,
+    spending_available: s.spending > 0 || s.income > 0,
     top_categories: top,
-    account_count: accounts.filter((a) => !a.hidden).length,
+    balances_by_type: byType,
+    account_count: visible.length,
   }
 }
 

@@ -5,6 +5,7 @@ import { CategoryManager } from '../components/CategoryManager'
 import { ConnectionRow } from '../components/ConnectionStatus'
 import { InstallApp } from '../components/InstallApp'
 import { ACTION_LABEL, describeAgent, fetchLoginActivity, type LoginEvent } from '../lib/activity'
+import { SecurityMfa } from './SecurityMfa'
 import { shortDateTime } from '../lib/format'
 import { householdStatus, updateProfile } from '../lib/household'
 import { supabase } from '../lib/supabase'
@@ -101,11 +102,12 @@ function LoginActivity() {
     fetchLoginActivity().then(setEvents)
   }, [])
   const last = session?.user.last_sign_in_at
+  const here = events?.find((e) => e.current)
   return (
     <section className="card" aria-labelledby="activity-title">
       <div className="card-head"><h2 id="activity-title">Login activity</h2></div>
       <div className="settings-row">
-        <div><strong>This browser</strong><p className="muted small">{describeAgent(navigator.userAgent)} · active now</p></div>
+        <div><strong>This browser</strong><p className="muted small">{[describeAgent(navigator.userAgent), here?.location, 'active now'].filter(Boolean).join(' · ')}</p></div>
         <span className="status status-ok">Current</span>
       </div>
       {last && (
@@ -116,7 +118,7 @@ function LoginActivity() {
         <ul className="list activity-list">
           {events.map((e, i) => (
             <li key={i} className="settings-row">
-              <div><strong>{ACTION_LABEL[e.action] ?? e.action}</strong><p className="muted small">{[shortDateTime(e.at), e.device, e.ip].filter(Boolean).join(' · ')}</p></div>
+              <div><strong>{ACTION_LABEL[e.action] ?? e.action}</strong><p className="muted small">{[shortDateTime(e.at), e.device, e.location, e.ip].filter(Boolean).join(' · ')}</p></div>
             </li>
           ))}
         </ul>
@@ -157,6 +159,7 @@ export function Settings() {
         </div>
         <div className="settings-row"><div><strong>Password</strong><p className="muted">Changes your password for the Davey app too.</p></div></div>
         <Password />
+        <SecurityMfa />
         <div className="settings-row">
           <div>
             <strong>Automatic sign-out</strong>

@@ -1,3 +1,4 @@
+import { canonicalCategory, sameCategory } from './categories'
 import type { Account, Transaction, Usage } from './schema'
 
 export const LIABILITY_TYPES = new Set(['credit', 'loan'])
@@ -56,7 +57,7 @@ export function filterTransactions(list: Transaction[], f: TransactionFilter, ac
   const q = f.search.trim().toLowerCase()
   return list.filter((t) => {
     if (f.accountId && t.accountId !== f.accountId) return false
-    if (f.category && (t.category ?? 'Uncategorized') !== f.category) return false
+    if (f.category && !sameCategory(t.category, f.category)) return false
     if (f.usage && t.usage !== f.usage) return false
     if (f.from && t.date < f.from) return false
     if (f.to && t.date > f.to) return false
@@ -99,8 +100,8 @@ export const DEFAULT_CATEGORIES = [
 ]
 
 export function categoryOptions(list: Transaction[]): string[] {
-  const set = new Set(DEFAULT_CATEGORIES)
-  for (const t of list) if (t.category) set.add(t.category)
+  const set = new Set(DEFAULT_CATEGORIES.map((c) => canonicalCategory(c)))
+  for (const t of list) if (t.category) set.add(canonicalCategory(t.category))
   return [...set].sort((a, b) => a.localeCompare(b))
 }
 

@@ -6,6 +6,7 @@ import { FullPageSpinner } from './components/Spinner'
 import { hashSession, supabase } from './lib/supabase'
 import { AccessCode, AccessGate } from './screens/AccessCode'
 import { Login } from './screens/Login'
+import { MfaChallenge } from './screens/MfaChallenge'
 import { SignUp } from './screens/SignUp'
 
 // Screens load on demand, so the sign-in screens (the first visit) download only what they need.
@@ -89,6 +90,7 @@ function Gate({ children, signedOut }: { children: ReactNode; signedOut?: ReactN
     const next = location.pathname + location.search
     return <Navigate to={next === '/' ? '/login' : `/login?next=${encodeURIComponent(next)}`} replace />
   }
+  if (status === 'mfaRequired') return <MfaChallenge />
   return <>{children}</>
 }
 
@@ -146,6 +148,7 @@ function ResetRoute() {
 function SignedOutOnly({ children }: { children: ReactNode }) {
   const { status } = useAuth()
   if (status === 'loading') return <FullPageSpinner />
+  if (status === 'mfaRequired') return <MfaChallenge />
   if (status !== 'signedOut') return <>{children}</>
   return <AccessGate>{children}</AccessGate>
 }

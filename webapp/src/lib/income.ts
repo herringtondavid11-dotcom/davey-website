@@ -301,9 +301,12 @@ export function forecastYear(sources: IncomeSource[], year: number): ForecastMon
   })
 }
 
-export function categoryTotals(sources: IncomeSource[], year: number): Record<IncomeCategory, number> {
+export function categoryTotals(sources: IncomeSource[], year: number, skip?: (source: IncomeSource) => boolean): Record<IncomeCategory, number> {
   const totals = Object.fromEntries(INCOME_CATEGORIES.map((item) => [item.id, 0])) as Record<IncomeCategory, number>
-  for (const source of sources) totals[source.category] += yearTotalCents(source, year)
+  for (const source of sources) {
+    if (skip?.(source)) continue
+    totals[source.category] += yearTotalCents(source, year)
+  }
   return totals
 }
 

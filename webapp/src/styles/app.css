@@ -766,7 +766,8 @@ body.plaid-open .ai-fab { display: none !important; }
 .donut-slice.src-0 { stroke: var(--cat-1); } .donut-slice.src-1 { stroke: var(--cat-2); } .donut-slice.src-2 { stroke: var(--cat-3); }
 .donut-slice.src-3 { stroke: var(--cat-4); } .donut-slice.src-4 { stroke: var(--cat-5); } .donut-slice.src-5 { stroke: var(--cat-6); }
 .donut-legend { list-style: none; margin: 0; padding: 0; width: 100%; display: grid; gap: 4px; }
-.donut-legend li { display: grid; grid-template-columns: 10px minmax(0, 1fr) auto; gap: 8px; align-items: center; font-size: .8125rem; }
+.donut-legend li { display: grid; grid-template-columns: 10px minmax(0, 1fr) auto; gap: 8px; align-items: start; font-size: .8125rem; }
+.donut-legend span { overflow-wrap: anywhere; }
 .donut-legend i { width: 10px; height: 10px; border-radius: 3px; }
 .donut-slice-name { fill: var(--muted); font-size: 11px; font-family: var(--font-body); }
 .donut-slice.dim { opacity: .35; }

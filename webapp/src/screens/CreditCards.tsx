@@ -16,19 +16,24 @@ const months = (n: number) => (n === Infinity ? 'never' : n >= 12 ? `${Math.floo
 export function CreditCards() {
   const { accounts } = useData()
   const cards = useMemo(() => creditCards(accounts ?? []), [accounts])
+  const loansOwed = useMemo(() => (accounts ?? []).filter((a) => a.type === 'loan' && !a.hidden).reduce((s, a) => s + Math.abs(a.balance), 0), [accounts])
   const [manual, setManual] = useState<Record<string, number>>({})
   const [limitMeta, setLimitMeta] = useState({ householdId: '', storage: 'local' as 'table' | 'local' })
   const [limitError, setLimitError] = useState('')
   const [drafts, setDrafts] = useState<Record<string, number>>({})
   const [history, setHistory] = useState<Transaction[] | null>(null)
+  const [edits, setEdits] = useState<Record<string, { apr?: number; minimum?: number; due?: string }>>({})
   const rows = useMemo(() => cards.map((c) => cardUtilization(c, manual[c.id])), [cards, manual])
   const overall = overallUtilization(rows)
-  const minimums = cards.reduce((s, c) => s + (c.minimumPayment ?? Math.max(25, c.balance * 0.02)), 0)
+  const aprOf = (c: (typeof cards)[number]) => edits[c.id]?.apr ?? c.apr
+  const minOf = (c: (typeof cards)[number]) => edits[c.id]?.minimum ?? c.minimumPayment
+  const dueOf = (c: (typeof cards)[number]) => edits[c.id]?.due ?? c.nextPaymentDue
+  const minimums = cards.reduce((s, c) => s + (minOf(c) ?? Math.max(25, c.balance * 0.02)), 0)
   const [budget, setBudget] = useState(0)
   const monthly = budget || Math.ceil(minimums * 2)
   const plan = useMemo(
-    () => avalanche(cards.map((c) => ({ id: c.id, balance: c.balance, apr: c.apr ?? 22, minimum: c.minimumPayment ?? Math.max(25, c.balance * 0.02) })), monthly),
-    [cards, monthly],
+    () => avalanche(cards.map((c) => ({ id: c.id, balance: c.balance, apr: aprOf(c) ?? 22, minimum: minOf(c) ?? Math.max(25, c.balance * 0.02) })), monthly),
+    [cards, monthly, edits],
   )
   const limits = useMemo(() => {
     const map = new Map<string, number>()
@@ -59,7 +64,7 @@ export function CreditCards() {
   if (!accounts) return <Spinner label="Loading cards" />
   return (
     <div className="page">
-      <div className="page-head"><div><h1>Credit cards</h1></div></div>
+      <div className="page-head"><div><h1>Credit cards</h1><p>Cards {money(overall.balance)} · loans <Link to="/loans">{money(loansOwed)}</Link> · all debts {money(overall.balance + loansOwed)}.</p></div></div>
       {limitError && <p className="error" role="alert">{limitError}</p>}
       {cards.length === 0 ? (
         <section className="card"><div className="empty"><p>No credit cards connected.</p><Link className="btn btn-primary" to="/connect">Connect an account</Link></div></section>
@@ -108,9 +113,9 @@ export function CreditCards() {
                     {row.band && <span>{BAND_LABEL[row.band]}</span>}
                     <span>Pay to 30% <b>{row.limit ? money(row.payTo30) : '—'}</b></span>
                     <span>Pay to 10% <b>{row.limit ? money(row.payTo10) : '—'}</b></span>
-                    <span><b>{c.apr !== undefined ? `${c.apr.toFixed(2)}%` : '—'}</b> APR</span>
-                    <span><b>{c.minimumPayment !== undefined ? money(c.minimumPayment) : '—'}</b> minimum</span>
-                    <span>Due <b>{c.nextPaymentDue ? shortDate(c.nextPaymentDue) : '—'}</b></span>
+                    <span><b>{aprOf(c) !== undefined ? `${aprOf(c)!.toFixed(2)}%` : '—'}</b> APR</span>
+                    <span><b>{minOf(c) !== undefined ? money(minOf(c)!) : '—'}</b> minimum</span>
+                    <span>Due <b>{dueOf(c) ? shortDate(dueOf(c)!) : '—'}</b></span>
                     {cardTrend.length >= 2 && <span data-testid={`util-trend-${c.id}`}>{cardTrend[0].pct.toFixed(0)}% → {cardTrend[cardTrend.length - 1].pct.toFixed(0)}%</span>}
                   </div>
                   {row.limitSource !== 'bank' && (
@@ -127,6 +132,13 @@ export function CreditCards() {
                       />
                       <button type="submit" className="btn btn-secondary">Save</button>
                     </form>
+                  )}
+                  {(c.apr === undefined || c.minimumPayment === undefined || !c.nextPaymentDue) && (
+                    <div className="form-grid compact">
+                      <NumberField id={`apr-${c.id}`} label="APR" suffix="%" step="0.01" value={aprOf(c) ?? 22} onChange={(v) => setEdits((e) => ({ ...e, [c.id]: { ...e[c.id], apr: v } }))} />
+                      <NumberField id={`min-${c.id}`} label="Minimum" prefix="$" value={minOf(c) ?? Math.max(25, c.balance * 0.02)} onChange={(v) => setEdits((e) => ({ ...e, [c.id]: { ...e[c.id], minimum: v } }))} />
+                      <label className="field"><span>Due date</span><input className="input" type="date" value={dueOf(c) ?? ''} onChange={(e) => setEdits((prev) => ({ ...prev, [c.id]: { ...prev[c.id], due: e.target.value } }))} /></label>
+                    </div>
                   )}
                 </div>
               )

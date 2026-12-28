@@ -349,6 +349,9 @@ export async function mockBackend(page: Page, opts: MockOptions = {}) {
     state.factors.push({ id: 'f-primary', friendly_name: 'Davey authenticator', factor_type: 'totp', status: 'verified', created_at: now, updated_at: now })
     if (opts.backup ?? true) state.factors.push({ id: 'f-backup', friendly_name: 'Davey backup', factor_type: 'totp', status: 'verified', created_at: now, updated_at: now })
   }
+  if (opts.hiddenStaleFactor) {
+    state.factors.push({ id: 'f-stale', friendly_name: 'Davey authenticator', factor_type: 'totp', status: 'unverified', created_at: now, updated_at: now })
+  }
 
   const user = () => ({
     id: opts.asMember ? 'user-2' : 'user-1', aud: 'authenticated', role: 'authenticated', email: EMAIL, email_confirmed_at: now,
@@ -743,9 +746,9 @@ export async function mockBackend(page: Page, opts: MockOptions = {}) {
     }
     if (path === '/functions/v1/login-activity') {
       if (!opts.activityFunction) return json(route, { message: 'Function not found' }, 404)
-      return json(route, { events: [
-        { created_at: new Date(Date.now() - 3600_000).toISOString(), action: 'login', ip_address: '73.15.2.10', user_agent: 'Davey/1.0 CFNetwork Darwin iPhone' },
-        { created_at: new Date(Date.now() - 86400_000).toISOString(), action: 'user_updated_password', ip_address: '73.15.2.10' },
+      return json(route, { location: 'Phoenix, AZ, US', events: [
+        { created_at: new Date(Date.now() - 3600_000).toISOString(), action: 'login', ip_address: '73.15.2.10', user_agent: 'Davey/1.0 CFNetwork Darwin iPhone', location: 'Phoenix, AZ, US' },
+        { created_at: new Date(Date.now() - 86400_000).toISOString(), action: 'login', ip_address: '73.15.2.10', user_agent: 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 Chrome/156.0.0.0 Safari/537.36' },
       ] })
     }
 
@@ -840,6 +843,13 @@ export async function mockBackend(page: Page, opts: MockOptions = {}) {
 }
 
 /** Every payload pushed for one record (push_household_records), oldest first. */
+/** Finish the authenticator step when the mock account already has 2-step verification. */
+export async function completeTwoStep(page: Page) {
+  await page.getByRole('heading', { name: 'Authenticator code' }).waitFor()
+  await page.getByLabel('Code').fill(GOOD_CODE)
+  await page.getByRole('button', { name: 'Continue' }).click()
+}
+
 export function pushedPayloads(state: { pushes: Record<string, unknown>[] }, entity: string, match: (id: string, payload: Record<string, unknown>) => boolean) {
   return state.pushes.flatMap((p) => (p.p_records as { entity: string; id: string; payload: Record<string, unknown> }[]))
     .filter((r) => r.entity === entity && match(r.id, r.payload)).map((r) => r.payload)

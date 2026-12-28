@@ -1,6 +1,6 @@
 import { loadErrorMessage } from './loadError'
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react'
-import { TRANSACTION_PAGE, fetchAccounts, fetchTransactions } from './data'
+import { fetchAccounts, fetchAllTransactions } from './data'
 import type { Account, Transaction } from './schema'
 import { loadDaveyData, reloadDaveyData } from './serverData'
 
@@ -22,33 +22,31 @@ const DataContext = createContext<DataContextValue | null>(null)
 export function DataProvider({ children }: { children: ReactNode }) {
   const [accounts, setAccounts] = useState<Account[] | null>(null)
   const [transactions, setTransactions] = useState<Transaction[] | null>(null)
-  const [page, setPage] = useState(0)
   const [hasMore, setHasMore] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [status, setStatus] = useState<'loading' | 'ready' | 'error'>('loading')
 
   const reload = useCallback(async () => {
     try {
-      const [a, t] = await Promise.all([fetchAccounts(), fetchTransactions(0)])
+      const [a, t] = await Promise.all([fetchAccounts(), fetchAllTransactions()])
       setAccounts(a)
       setTransactions(t)
-      setPage(0)
-      setHasMore(t.length === TRANSACTION_PAGE)
+      setHasMore(false)
       setError(null)
       setStatus('ready')
       // Accounts an earlier web sync added by mistake are hidden once (repairAccounts.ts), then the screens reload.
       if (await (await import('./repairAccounts')).repairOnce(loadDaveyData)) {
         await reloadDaveyData()
-        const [a2, t2] = await Promise.all([fetchAccounts(), fetchTransactions(0)])
+        const [a2, t2] = await Promise.all([fetchAccounts(), fetchAllTransactions()])
         setAccounts(a2)
         setTransactions(t2)
       }
       // Plaid's webhook only sets needs_sync. Pull those banks now so new transactions show without Refresh all.
       if (await (await import('./autoSync')).syncFlaggedOnce(reloadDaveyData)) {
-        const [a3, t3] = await Promise.all([fetchAccounts(), fetchTransactions(0)])
+        const [a3, t3] = await Promise.all([fetchAccounts(), fetchAllTransactions()])
         setAccounts(a3)
         setTransactions(t3)
-        setHasMore(t3.length === TRANSACTION_PAGE)
+        setHasMore(false)
       }
     } catch (e) {
       // Keep whatever is already on screen. An empty list would look like a brand-new account.
@@ -58,15 +56,8 @@ export function DataProvider({ children }: { children: ReactNode }) {
   }, [])
 
   const loadMore = useCallback(async () => {
-    try {
-      const next = await fetchTransactions(page + 1)
-      setTransactions((prev) => [...(prev ?? []), ...next.filter((n) => !prev?.some((p) => p.id === n.id))])
-      setPage(page + 1)
-      setHasMore(next.length === TRANSACTION_PAGE)
-    } catch (e) {
-      setError(loadErrorMessage(e))
-    }
-  }, [page])
+    setHasMore(false)
+  }, [])
 
   useEffect(() => {
     void reload()

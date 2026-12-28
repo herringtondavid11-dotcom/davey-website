@@ -1,6 +1,7 @@
 // The redesigned Overview's numbers: the same rules as the app's OverviewInsights.swift (net worth ranges, spending by
 // category this month vs last month to the same day, "This week"). Transfers don't count as income or spending.
 import { isTransfer, monthKey } from './budget'
+import { canonicalCategory } from './categories'
 import { netWorth } from './finance'
 import type { Account, Transaction } from './schema'
 
@@ -85,7 +86,7 @@ export function categoryComparison(transactions: Transaction[], now: Date, limit
   const before = new Map<string, number>()
   for (const t of transactions) {
     if (t.amount >= 0 || isTransfer(t)) continue
-    const key = t.category ?? 'Uncategorized'
+    const key = canonicalCategory(t.category)
     if (monthKey(t.date) === month) current.set(key, (current.get(key) ?? 0) - t.amount)
     else if (monthKey(t.date) === prevMonth && t.date <= sameDay) before.set(key, (before.get(key) ?? 0) - t.amount)
   }

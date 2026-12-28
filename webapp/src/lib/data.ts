@@ -11,7 +11,8 @@ import {
   type Usage,
 } from './schema'
 
-export const TRANSACTION_PAGE = 500
+/** Display page size for the Transactions list. The household copy is already in memory; this is not a data cap. */
+export const TRANSACTION_PAGE = 100
 
 export async function fetchAccounts(): Promise<Account[]> {
   return (await loadDaveyData()).accounts.map(normalizeAccount)

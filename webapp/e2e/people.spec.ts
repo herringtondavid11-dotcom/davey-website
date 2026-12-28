@@ -5,7 +5,9 @@ test('household: members read from the database, remove partner, invite by link 
   const problems = watchConsole(page)
   const state = await mockBackend(page, { signedIn: true })
   await page.goto('/app/household')
-  await expect(page.locator('.member-row').first()).toContainText('AlexYou')
+  await expect(page.locator('.member-row').first()).toContainText('Alex Rivera')
+  await expect(page.locator('.member-row').first()).toContainText('You')
+  await expect(page.locator('.member-row').first()).toContainText('alex@example.com')
   await expect(page.locator('.member-row').first()).toContainText('Owner')
   await expect(page.locator('.member-row').nth(1)).toContainText('Jordan')
   page.once('dialog', (d) => d.accept())
@@ -47,6 +49,7 @@ test('settings: profile saved to profiles (RLS), login activity, connections', a
   await expect(page.getByText('Saved', { exact: true })).toBeVisible()
   expect(state.calls.find((c) => c.method === 'PATCH' && c.path.startsWith('/rest/v1/profiles'))?.body).toMatchObject({ first_name: 'Alexandra', last_name: 'Rivera', display_name: 'Alexandra' })
   await expect(page.getByText('Davey app on iPhone')).toBeVisible()
+  await expect(page.getByText('Phoenix, AZ, US').first()).toBeVisible()
 })
 
 test('settings: sign out everywhere uses global scope after confirming', async ({ page }) => {

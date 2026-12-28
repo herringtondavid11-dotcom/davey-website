@@ -21,7 +21,7 @@ test('Ask AI: suggestion sends a question with the view context and renders the 
   await expect(panel.locator('.bubble.assistant')).toContainText('That saves about $61 a month.')
   await expect.poll(() => state.aiBody?.question).toBe('Which subscriptions could I cancel?')
   expect(state.aiBody).toMatchObject({ question: 'Which subscriptions could I cancel?', platform: 'web', context: { view: 'recurring', platform: 'web' } })
-  expect(JSON.stringify(state.aiBody)).not.toContain('0000') // no account numbers in the context
+  expect(JSON.stringify(state.aiBody)).not.toMatch(/"mask"|•••• 0000|Plaid Checking/) // no account numbers in the context
   await panel.getByLabel('Ask a question').fill('And next month?')
   await panel.getByLabel('Ask a question').press('Enter')
   await expect(panel.locator('.bubble.user')).toHaveCount(2)

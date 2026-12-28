@@ -1,4 +1,5 @@
 import { useEffect, useId, useMemo, useRef, useState } from 'react'
+import { Link } from 'react-router-dom'
 import { FutureChart } from '../components/FutureChart'
 import { Stat } from '../components/Controls'
 import { Spinner } from '../components/Spinner'
@@ -174,6 +175,8 @@ export function Future() {
       </div>
 
       {error && <p className="error" role="alert">{error}</p>}
+      {baseline.savingsRate > 0.7 && <p className="notice" role="status">Savings rate looks high. Check that recent spending is synced.</p>}
+      <p className="muted small">Debt paydown is the sum of card and loan minimums. Cards: <Link to="/credit-cards">Credit cards</Link>. Mortgages: <Link to="/loans">Mortgages & loans</Link>.</p>
 
       <section className="card card-pad" aria-label="Projection summary">
         <div className="stats">
@@ -181,8 +184,9 @@ export function Future() {
             <Stat label={`Net worth in ${shown.year} years`} value={money(shown.netWorth)} tone={shown.netWorth >= 0 ? 'positive' : 'negative'} sub={`Today ${money(today.netWorth)}`} />
           </div>
           <Stat label="Investments" value={money(shown.investments)} sub={money(today.investments) + ' today'} />
+          <Stat label="Cash" value={money(shown.cash)} sub={money(today.cash) + ' today'} />
           <div data-testid="future-debts">
-            <Stat label="Debts" value={money(shown.debts)} tone={shown.debts > 0 ? 'negative' : undefined} sub={money(today.debts) + ' today'} />
+            <Stat label="Debts" value={money(shown.debts)} tone={shown.debts > 0 ? 'negative' : undefined} sub={`${money(today.debts)} today · ${money(assumptions.debtPayment)}/mo`} />
           </div>
           <Stat label="Annual income" value={money(shown.annualIncome)} sub={`${money(shown.cumulativeIncome)} cumulative`} />
         </div>

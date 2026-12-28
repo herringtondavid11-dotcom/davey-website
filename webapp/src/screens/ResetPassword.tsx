@@ -5,7 +5,7 @@ import { AuthCard } from '../components/AuthCard'
 import { authErrorMessage } from '../lib/authErrors'
 import { supabase } from '../lib/supabase'
 
-/** Reached from the reset email (PKCE ?code=, or ?token_hash=&type=recovery). The Gate runs 2-step first. */
+/** Reached from the reset email (PKCE ?code=, or ?token_hash=&type=recovery). A reset session can set the password before the authenticator step. */
 export function ResetPassword() {
   const { clearRecovery } = useAuth()
   const navigate = useNavigate()

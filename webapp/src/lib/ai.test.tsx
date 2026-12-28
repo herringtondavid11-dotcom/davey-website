@@ -13,13 +13,13 @@ describe('Ask AI', () => {
     expect(container.textContent).toContain('<img src=x onerror=alert(1)> done')
   })
   it('builds a view context without identifiers', () => {
-    const month = new Date().toISOString().slice(0, 7)
+    const month = `${new Date().getFullYear()}-${String(new Date().getMonth() + 1).padStart(2, '0')}`
     const ctx = viewContext(
       '/credit-cards',
       [normalizeAccount({ id: 'a', name: 'Checking', mask: '1234', type: 'depository', current_balance: 1000 })],
       [normalizeTransaction({ id: 't', date: `${month}-02`, amount: 50, category: 'Dining', merchant_name: 'Cafe' })],
     )
-    expect(ctx).toMatchObject({ platform: 'web', view: 'credit_cards', net_worth: 1000, month_spending: 50, top_categories: [{ category: 'Dining', amount: 50 }] })
+    expect(ctx).toMatchObject({ platform: 'web', view: 'credit_cards', net_worth: 1000, month_spending: 50, top_categories: [{ category: 'Dining Out', amount: 50 }] })
     expect(JSON.stringify(ctx)).not.toMatch(/1234|Cafe|Checking/)
   })
 })

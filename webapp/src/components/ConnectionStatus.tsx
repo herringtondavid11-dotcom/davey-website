@@ -1,5 +1,5 @@
 import { Link } from 'react-router-dom'
-import { shortDateTime } from '../lib/format'
+import { syncStamp } from '../lib/format'
 import type { BankConnection } from '../lib/tables'
 import { AlertIcon, CheckIcon } from './Icons'
 
@@ -30,7 +30,7 @@ export function ConnectionRow({ c, checking, problem, onRetry }: { c: BankConnec
       <div style={{ minWidth: 0 }}>
         <strong>{c.institution}</strong> {checking ? <span className="status">Checking…</span> : <ConnectionBadge c={c} />}
         <p className="muted small">
-          {c.lastSynced ? `Last synced ${shortDateTime(c.lastSynced)}` : 'Not synced yet'}
+          {c.lastSynced ? `Last synced ${syncStamp(c.lastSynced)}` : 'Not synced yet'}
           {!checking && detail ? ` · ${detail}` : ''}
         </p>
       </div>

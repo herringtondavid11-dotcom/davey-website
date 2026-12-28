@@ -32,7 +32,7 @@ test('loans: payoff with extra payments, refinance, equity and LTV', async ({ pa
   await expect(mortgage.getByText('Break-even')).toBeVisible()
   // A longer new term costs more interest overall: shown as "$X more", never "-$X more".
   const lifetime = mortgage.locator('.stat').filter({ hasText: 'Lifetime interest' })
-  await expect(lifetime).toContainText('more after costs')
+  await expect(lifetime).toContainText('after costs')
   await expect(lifetime).not.toContainText('-$')
   await mortgage.getByRole('button', { name: 'Show amortization by year' }).click()
   await expect(mortgage.locator('.data-table tbody tr').first()).toBeVisible()

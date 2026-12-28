@@ -63,6 +63,7 @@ import {
   type IncomeSettings,
 } from '../lib/incomeApi'
 import { FILING_STATUSES, estimateIncomeTax, type FilingStatus } from '../lib/incomeTax'
+import { isTaxExempt, setTaxExempt } from '../lib/taxExempt'
 
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']
 const MONTH_NAMES = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December']
@@ -87,6 +88,7 @@ export function Income() {
   const [rateText, setRateText] = useState<string | null>(null)
   const [actuals, setActuals] = useState<Record<string, number>>({})
   const [includePlanned, setIncludePlanned] = useState(true)
+  const [exemptTick, setExemptTick] = useState(0)
   const [loading, setLoading] = useState(true)
   const [schemaMissing, setSchemaMissing] = useState(false)
   const [error, setError] = useState('')
@@ -135,9 +137,10 @@ export function Income() {
   const focus = months.find((month) => month.key === focusKey) ?? months[0]
   const rate = rateFrom(rateText, settings.effectiveRatePercent)
   const estimate = useMemo(
-    () => estimateIncomeTax({ filingStatus: settings.filingStatus, byCategory: categoryTotals(forecastSources, year), effectiveRatePercent: rate }),
-    [settings.filingStatus, forecastSources, year, rate],
+    () => estimateIncomeTax({ filingStatus: settings.filingStatus, byCategory: categoryTotals(forecastSources, year, (source) => isTaxExempt(source.id, source.name)), effectiveRatePercent: rate }),
+    [settings.filingStatus, forecastSources, year, rate, exemptTick],
   )
+  const tableSources = useMemo(() => forecastSources.filter((source) => yearTotalCents(source, year) > 0), [forecastSources, year])
   const today = currentMonth()
   const palette = (rows: MixSlice[], byType = false): DonutSlice[] => rows.map((row, index) => ({
     ...row,
@@ -328,7 +331,7 @@ export function Income() {
           <section className="card card-pad" aria-labelledby="compare-title">
             <div className="card-head income-section-head">
               <h2 id="compare-title">Current and forecast</h2>
-              <button type="button" className="btn btn-secondary btn-sm" aria-pressed={includePlanned} onClick={() => setIncludePlanned((value) => !value)}>Include planned</button>
+              <button type="button" className="btn btn-secondary btn-sm" aria-pressed={includePlanned} onClick={() => setIncludePlanned((value) => !value)}>{includePlanned ? 'Planned included' : 'Confirmed only'}</button>
             </div>
             <div className="income-bars">
               <BarChart
@@ -394,7 +397,7 @@ export function Income() {
                     <thead>
                       <tr>
                         <th scope="col">Month</th>
-                        {forecastSources.map((source) => <th scope="col" className="src-col" key={source.id}>{source.name || 'Income'}</th>)}
+                        {tableSources.map((source) => <th scope="col" className="src-col" key={source.id}>{source.name || 'Income'}</th>)}
                         <th scope="col">Forecast</th>
                         <th scope="col">Actual</th>
                       </tr>
@@ -403,7 +406,7 @@ export function Income() {
                       {months.map((month) => (
                         <tr key={month.key}>
                           <th scope="row">{monthLabel(month.key)}</th>
-                          {forecastSources.map((source) => <td key={source.id} className="num src-col">{moneyWhole(centsToDollars(month.bySource[source.id] ?? 0))}</td>)}
+                          {tableSources.map((source) => <td key={source.id} className="num src-col">{moneyWhole(centsToDollars(month.bySource[source.id] ?? 0))}</td>)}
                           <td className="num">{moneyWhole(centsToDollars(month.totalCents))}</td>
                           <td className="num">{month.key > today ? '—' : moneyWhole(centsToDollars(actuals[month.key] ?? 0))}</td>
                         </tr>
@@ -412,7 +415,7 @@ export function Income() {
                     <tfoot>
                       <tr className="total-row">
                         <th scope="row">Year</th>
-                        {forecastSources.map((source) => <td key={source.id} className="num src-col">{moneyWhole(centsToDollars(yearTotalCents(source, year)))}</td>)}
+                        {tableSources.map((source) => <td key={source.id} className="num src-col">{moneyWhole(centsToDollars(yearTotalCents(source, year)))}</td>)}
                         <td className="num">{moneyWhole(centsToDollars(yearTotal))}</td>
                         <td className="num">{moneyWhole(centsToDollars(months.reduce((sum, month) => sum + (month.key <= today ? (actuals[month.key] ?? 0) : 0), 0)))}</td>
                       </tr>
@@ -433,6 +436,7 @@ export function Income() {
               onCancel={() => setForm(null)}
               onSave={(source) => void saveForm(source)}
               onDelete={() => void remove(form)}
+              setExemptTick={setExemptTick}
             />
           )}
 
@@ -498,7 +502,7 @@ function IncomeLines({ year, people, sources, onOpen }: {
               const row = cells(source)
               return (
                 <tr key={source.id} className="income-row" tabIndex={0} onClick={() => onOpen(source)} onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); onOpen(source) } }}>
-                  <th scope="row">{row.name}</th>
+                  <th scope="row">{row.name}{isTaxExempt(source.id, source.name) ? <span className="income-flag">Tax-exempt</span> : null}</th>
                   <td>{row.type}</td>
                   <td>{row.person}</td>
                   <td>{row.frequency}</td>
@@ -517,7 +521,7 @@ function IncomeLines({ year, people, sources, onOpen }: {
           const row = cells(source)
           return (
             <button key={source.id} type="button" className="income-line" onClick={() => onOpen(source)}>
-              <strong>{row.name}{row.planned && <span className="income-flag">Planned</span>}</strong>
+              <strong>{row.name}{row.planned && <span className="income-flag">Planned</span>}{isTaxExempt(source.id, source.name) && <span className="income-flag">Tax-exempt</span>}</strong>
               <span>{row.type} · {row.person}{row.planned ? '' : ` · ${row.term}`}</span>
               <span>{row.frequency} · {row.each} each</span>
               <b className="num">{row.monthly} / mo · {row.yearly} / yr</b>
@@ -529,7 +533,7 @@ function IncomeLines({ year, people, sources, onOpen }: {
   )
 }
 
-function IncomeForm({ year, initial, isNew, people, selfId, onCancel, onSave, onDelete }: {
+function IncomeForm({ year, initial, isNew, people, selfId, onCancel, onSave, onDelete, setExemptTick }: {
   year: number
   initial: IncomeSource
   isNew: boolean
@@ -538,6 +542,7 @@ function IncomeForm({ year, initial, isNew, people, selfId, onCancel, onSave, on
   onCancel: () => void
   onSave: (source: IncomeSource) => void
   onDelete: () => void
+  setExemptTick: (fn: (n: number) => number) => void
 }) {
   useBackToClose(onCancel)
   const choices = personChoices(people, selfId)
@@ -612,6 +617,7 @@ function IncomeForm({ year, initial, isNew, people, selfId, onCancel, onSave, on
             <option value="planned">Planned</option>
           </select>
         </label>
+        <label className="check"><input type="checkbox" checked={isTaxExempt(source.id, name || source.name)} onChange={(e) => { setTaxExempt(source.id, e.target.checked); setExemptTick((n) => n + 1) }} /><span>Tax-exempt</span></label>
         {source.duration === 'repeat' && (
           <label className="field"><span>Payments</span><input className="input" type="number" min={1} max={366} value={source.occurrenceCount} onChange={(e) => sync(withDuration({ ...source, occurrenceCount: Math.max(1, Number(e.target.value) || 1) }, 'repeat', year))} /></label>
         )}

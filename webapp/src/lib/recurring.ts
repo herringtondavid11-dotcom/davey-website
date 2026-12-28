@@ -71,6 +71,7 @@ export function detectRecurring(list: Transaction[], today = new Date().toISOStr
   const groups = new Map<string, Transaction[]>()
   for (const t of list) {
     if (t.pending || isTransfer(t) || !t.date) continue
+    if (t.amount > 0 && /interest/i.test(`${t.name} ${t.category ?? ''}`)) continue
     const key = `${t.amount > 0 ? 'in' : 'out'}:${merchantKey(t.name)}`
     if (key.endsWith(':')) continue
     groups.set(key, [...(groups.get(key) ?? []), t])
